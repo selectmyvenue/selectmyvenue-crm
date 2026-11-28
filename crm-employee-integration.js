@@ -52,7 +52,7 @@ window.startEmployeeIntegration=async function(client){
     'Agar aapko koi assistance chahiye, toh Select My Venue team se contact karein.',
     '',
     'Happy Celebrations!'
-   ].join('\\n');join('\n');
+   ].join('\n');
    window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(text),'_blank','noopener,noreferrer');
   },true);
  }
