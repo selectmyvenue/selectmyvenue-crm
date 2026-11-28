@@ -40,19 +40,25 @@ window.startEmployeeIntegration=async function(client){
    const phone=assignedVenueWhatsAppPhone();
    if(!phone){alert('Customer mobile number is missing or invalid.');return;}
    const venueName=button.dataset.venueName||'Assigned Venue';
+   const safeVenueName=String(venueName||'Assigned Venue').replace(/\\*/g,'').trim();
    const text=[
     'Select My Venue',
     '',
     'Namaste!',
     '',
-    'Aapki enquiry '+venueName+' ke saath share ki hai.',
+    'Aapki event enquiry ke liye neeche diya gaya venue aapke saath share kiya gaya hai:',
+    '',
+    'Assigned Venue: *'+safeVenueName+'*',
     '',
     'Please venue ki call receive karein.',
     '',
     'Agar aapko koi assistance chahiye, toh Select My Venue team se contact karein.',
     '',
-    'Happy Celebrations!'
-   ].join('\n');
+    'Happy Celebrations!',
+    '',
+    'Select My Venue website dekhein:',
+    'https://selectmyvenue.com/'
+   ].join('\\n');
    window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(text),'_blank','noopener,noreferrer');
   },true);
  }
