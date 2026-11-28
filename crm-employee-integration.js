@@ -40,7 +40,7 @@ window.startEmployeeIntegration=async function(client){
    const phone=assignedVenueWhatsAppPhone();
    if(!phone){alert('Customer mobile number is missing or invalid.');return;}
    const venueName=button.dataset.venueName||'Assigned Venue';
-   const safeVenueName=String(venueName||'Assigned Venue').replace(/\\*/g,'').trim();
+   const safeVenueName=String(venueName||'Assigned Venue').replaceAll('*','').trim();
    const text=[
     'Select My Venue',
     '',
