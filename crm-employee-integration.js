@@ -43,7 +43,7 @@ window.startEmployeeIntegration=async function(client){
    const text=[
     'Select My Venue',
     '',
-    'Namaste! \u{1F60A}',
+    'Namaste!',
     '',
     'Aapki enquiry '+venueName+' ke saath share ki hai.',
     '',
@@ -51,7 +51,7 @@ window.startEmployeeIntegration=async function(client){
     '',
     'Agar aapko koi assistance chahiye, toh Select My Venue team se contact karein.',
     '',
-    'Happy Celebrations! \u{1F389}'
+    'Happy Celebrations!'
    ].join('\n');
    window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(text),'_blank','noopener,noreferrer');
   },true);
