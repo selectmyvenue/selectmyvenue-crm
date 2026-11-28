@@ -58,7 +58,7 @@ window.startEmployeeIntegration=async function(client){
     '',
     'Select My Venue website dekhein:',
     'https://selectmyvenue.com/'
-   ].join('\\n');
+   ].join('\n');
    window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(text),'_blank','noopener,noreferrer');
   },true);
  }
