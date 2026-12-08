@@ -39,26 +39,26 @@ window.startEmployeeIntegration=async function(client){
    event.preventDefault();event.stopImmediatePropagation();
    const phone=assignedVenueWhatsAppPhone();
    if(!phone){alert('Customer mobile number is missing or invalid.');return;}
-   const venueName=button.dataset.venueName||'Assigned Venue';
-   const safeVenueName=String(venueName||'Assigned Venue').replaceAll('*','').trim();
+   const venueNames=[...document.querySelectorAll('#venueAssignmentList [data-assigned-venue-whatsapp]')]
+    .map(item=>String(item.dataset.venueName||'').trim())
+    .filter((name,index,names)=>name&&names.indexOf(name)===index);
+   if(!venueNames.length)venueNames.push(button.dataset.venueName||'Assigned Venue');
+   const venueList=venueNames.map((name,index)=>(index+1)+'. '+name.replace(/[\\r\\n]/g,' ').trim()).join('\\n');
    const text=[
-    'Select My Venue',
+    '*Select My Venue*',
     '',
-    'Namaste!',
+    'Hello!',
     '',
-    'Aapki event enquiry ke liye neeche diya gaya venue aapke saath share kiya gaya hai:',
+    'Calls have been arranged with the following venue(s):',
     '',
-    'Assigned Venue: *'+safeVenueName+'*',
+    venueList,
     '',
-    'Please venue ki call receive karein.',
+    'Please answer calls from these venues.',
     '',
-    'Agar aapko koi assistance chahiye, toh Select My Venue team se contact karein.',
+    'For any assistance, contact Select My Venue.',
     '',
-    'Happy Celebrations!',
-    '',
-    'Select My Venue website dekhein:',
     'https://selectmyvenue.com/'
-   ].join('\n');
+   ].join('\\n');
    window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(text),'_blank','noopener,noreferrer');
   },true);
  }
