@@ -43,7 +43,7 @@ window.startEmployeeIntegration=async function(client){
     .map(item=>String(item.dataset.venueName||'').trim())
     .filter((name,index,names)=>name&&names.indexOf(name)===index);
    if(!venueNames.length)venueNames.push(button.dataset.venueName||'Assigned Venue');
-   const venueList=venueNames.map((name,index)=>(index+1)+'. '+name.replace(/[\\r\\n]/g,' ').trim()).join('\\n');
+   const venueList=venueNames.map((name,index)=>(index+1)+'. '+name.replace(/[\r\n]/g,' ').trim()).join('\n');
    const text=[
     '*Select My Venue*',
     '',
@@ -58,7 +58,7 @@ window.startEmployeeIntegration=async function(client){
     'For any assistance, contact Select My Venue.',
     '',
     'https://selectmyvenue.com/'
-   ].join('\\n');
+   ].join('\n');
    window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(text),'_blank','noopener,noreferrer');
   },true);
  }
