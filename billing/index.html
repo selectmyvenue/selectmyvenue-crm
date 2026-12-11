@@ -1193,7 +1193,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
               <div class="field"><label for="gstRate">GST rate</label><input id="gstRate" type="number" min="0" max="100" step="0.01" value="18" readonly></div>
               <div class="field"><label for="gstAmount">GST amount</label><input id="gstAmount" type="text" readonly></div>
               <div class="field"><label for="totalAmount">Final amount</label><input id="totalAmount" type="text" readonly></div>
-              <div class="field"><label for="status">Status</label><select id="status"><option value="paid" selected>Paid — activate plan</option><option value="pending">Pending — follow up later</option></select></div>
+              <div class="field"><label for="smvTdsPreview">TDS withheld (₹) · estimate only</label><input id="smvTdsPreview" type="number" min="0" step="0.01" placeholder="Optional accountant-confirmed amount"></div><div class="field"><label for="smvNetPreview">Expected bank receipt · estimate only</label><input id="smvNetPreview" readonly type="text"><small>Not saved as payment reconciliation. Confirm with accountant.</small></div><div class="field"><label for="status">Status</label><select id="status"><option value="paid" selected>Paid — activate plan</option><option value="pending">Pending — follow up later</option></select></div>
               <div class="field"><label for="paymentMethod">Payment method</label><select id="paymentMethod"><option value="">Select method…</option><option value="cash">Cash</option><option value="cheque">Cheque</option><option value="upi">UPI</option><option value="bank_transfer">Bank Transfer</option><option value="other">Other</option></select></div>
               <div class="field"><label for="paymentReference">Cheque / UTR / Transfer reference</label><input id="paymentReference" placeholder="Optional for cash"></div>
               <div class="field"><label for="startDate">Plan start date</label><input id="startDate" type="date" required><div id="startNote" class="date-note"></div></div>
@@ -1336,6 +1336,7 @@ function updateTotals(){
   const negotiated=Number($("amount").value||0), gstOn=$("gstApplied").value==="yes", rate=Number($("gstRate").value||18);
   const gst=gstOn?Math.round(negotiated*rate)/100:0;
   $("gstAmount").value=money(gst);$("totalAmount").value=money(negotiated+gst);
+  const withheld=Number($("smvTdsPreview").value||0),total=negotiated+gst;$("smvNetPreview").value=Number.isFinite(withheld)&&withheld>=0&&withheld<=total?money(total-withheld):"Invalid TDS estimate";
 }
 function suggestedStart(){return localToday();}
 function updateEnd(){
@@ -1426,6 +1427,7 @@ function renderHistory(){
 
 async function saveBilling(e){
   e.preventDefault();
+  if($("recordBtn").disabled)return;
   const v=venue(), p=plan(), status=$("status").value;
   if(!v){toast("Select a venue first.",true);return;}
   if(!p){toast("Select an active plan.",true);return;}
@@ -1453,13 +1455,15 @@ async function saveBilling(e){
   }catch(err){console.error(err);toast(err.message||"Could not save billing record.",true);}
   finally{$("recordBtn").disabled=false;$("recordBtn").textContent="✓ Record Billing";}
 }
-function clearPaymentInputs(){ $("amount").value="";$("amount").dataset.auto="true";$("paymentReference").value="";$("dueDate").value="";$("notes").value="";$("status").value="paid";$("paymentMethod").value="";$("paymentMethod").disabled=false;$("dueDate").disabled=true;$("gstApplied").value="no";updatePricing();updateStartSuggestion();}
+function clearPaymentInputs(){ $("smvTdsPreview").value="";$("amount").value="";$("amount").dataset.auto="true";$("paymentReference").value="";$("dueDate").value="";$("notes").value="";$("status").value="paid";$("paymentMethod").value="";$("paymentMethod").disabled=false;$("dueDate").disabled=true;$("gstApplied").value="no";updatePricing();updateStartSuggestion();}
 async function reloadAfterSelection(id){selectedVenueId=id;localStorage.setItem("smv_billing_center_venue_id",id);await loadData();}
 function openPaidModal(id){
   const r=records.find(x=>x.id===id);if(!r)return;
   pendingRecordId=id;$("paidMethod").value=r.payment_method||"cheque";$("paidReference").value=r.payment_reference||"";$("paidStart").value=r.start_date||suggestedStart(venue())||localToday();$("paidModal").classList.add("open");
 }
 async function confirmPaid(){
+  if($("confirmPaid").disabled)return;
+  if(!$("paidMethod").value){toast("Select the received payment method.",true);return;}
   const r=records.find(x=>x.id===pendingRecordId);if(!r)return;
   $("confirmPaid").disabled=true;
   try{
@@ -1470,7 +1474,7 @@ async function confirmPaid(){
   finally{$("confirmPaid").disabled=false;}
 }
 function remind(r){
-  const v=venue();const msg="Hello "+(v?.contact_person||"")+",\n\nThis is a payment reminder from Select My Venue.\nVenue: "+(v?.venue_name||"")+"\nPlan: "+r.plan_name+"\nAmount: "+money(r.amount)+"\nRecord: "+r.record_number+"\nDue date: "+fmtDate(r.due_date)+"\n\nPlease arrange the payment at your convenience.\n\nRegards,\nSelect My Venue";
+  const v=venue();const msg="Hello "+(v?.contact_person||"")+",\n\nThis is a payment reminder from Select My Venue.\nVenue: "+(v?.venue_name||"")+"\nPlan: "+r.plan_name+"\nAmount: "+money(r.total_amount??r.amount)+"\nRecord: "+r.record_number+"\nDue date: "+fmtDate(r.due_date)+"\n\nPlease arrange the payment at your convenience.\n\nRegards,\nSelect My Venue";
   const digits=String(v?.contact_mobile||v?.whatsapp_number||"").replace(/\D/g,"");
   if(digits.length>=10){const phone=digits.length===10?"91"+digits:digits;window.open("https://wa.me/"+phone+"?text="+encodeURIComponent(msg),"_blank","noopener");return;}
   navigator.clipboard?.writeText(msg).then(()=>toast("Reminder copied to clipboard."),()=>toast("Reminder could not be copied.",true));
@@ -1565,7 +1569,7 @@ function printConfirmation(){if(!lastConfirmation)return;$("printArea").innerHTM
 $("venueSearch").addEventListener("input",renderVenueList);
 $("refreshBtn").addEventListener("click",async()=>{try{await loadData();toast("Billing refreshed.");}catch(e){toast(e.message||"Refresh failed.",true);}});
 $("venueList").addEventListener("click",async e=>{const b=e.target.closest("[data-select-venue]");if(!b)return;selectedVenueId=b.dataset.selectVenue;localStorage.setItem("smv_billing_center_venue_id",selectedVenueId);history.replaceState(null,"","billing/?venue_id="+encodeURIComponent(selectedVenueId));renderSelected();});
-$("termMonths").addEventListener("change",()=>{updatePricing();updateEnd();});$("startDate").addEventListener("change",updateEnd);$("amount").addEventListener("input",()=>{$("amount").dataset.auto="false";updateTotals();});$("gstApplied").addEventListener("change",updateTotals);$("status").addEventListener("change",()=>{$("paymentMethod").disabled=$("status").value!=="paid";$("dueDate").disabled=$("status").value!=="pending";});
+$("smvTdsPreview").addEventListener("input",updateTotals);$("termMonths").addEventListener("change",()=>{updatePricing();updateEnd();});$("startDate").addEventListener("change",updateEnd);$("amount").addEventListener("input",()=>{$("amount").dataset.auto="false";updateTotals();});$("gstApplied").addEventListener("change",updateTotals);$("status").addEventListener("change",()=>{$("paymentMethod").disabled=$("status").value!=="paid";$("dueDate").disabled=$("status").value!=="pending";});
 $("planCode").addEventListener("change",()=>{$("amount").value="";$("amount").dataset.auto="true";populateTermOptions();updateEnd();});
 $("billingForm").addEventListener("submit",saveBilling);
 $("proformaBtn").addEventListener("click",()=>{
