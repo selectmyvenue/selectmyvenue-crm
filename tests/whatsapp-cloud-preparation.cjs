@@ -1,0 +1,12 @@
+const assert=require("node:assert/strict");
+const {prepareAssignment}=require("../whatsapp-cloud-staging/prepare-assignment.cjs");
+const e={id:1,mobile:"9876543210"};
+const consent={enquiry_id:1,phone:"919876543210",granted:true,granted_at:"2026-01-01T00:00:00Z"};
+const assignments=[{id:"a",enquiry_id:1,venue_id:"v",assignment_status:"assigned",assigned_at:"2026-12-10T00:00:00Z"},{id:"b",enquiry_id:1,venue_id:"x",assignment_status:"cancelled",assigned_at:"2026-12-10T00:00:00Z"},{id:"c",enquiry_id:2,venue_id:"x",assignment_status:"assigned",assigned_at:"2026-12-10T00:00:00Z"}];
+const venues=[{id:"v",venue_name:"Example Hall",address:"10 Example Road",area:"Lajpat Nagar",city:"Delhi",pincode:"110024"},{id:"x",venue_name:"Do not include",address:"Other Road"}];
+const input={enquiry:e,consent,assignments,venues,now:Date.parse("2026-12-12T00:00:00Z")};
+const msg=prepareAssignment(input);assert(msg.ok);assert.equal(msg.payload.to,"919876543210");assert.equal(msg.payload.template.components[0].parameters[0].text,"1. Example Hall — 10 Example Road, Lajpat Nagar, Delhi, 110024");assert.equal(prepareAssignment({...input,assignments:[...assignments].reverse()}).eventKey,msg.eventKey);
+for(const patch of [{consent:null},{consent:{...consent,revoked_at:"2026-12-11"}},{consent:{...consent,phone:"9999999999"}},{enquiry:{...e,mobile:"123"}},{venues:[]},{assignments:[]}])assert.equal(prepareAssignment({...input,...patch}).ok,false);
+assert.equal(prepareAssignment({...input,venues:[{...venues[0],address:""}]}).reason,"venue_address_required");
+assert.notEqual(prepareAssignment({...input,assignments:[{...assignments[0],assigned_at:"2026-12-11T00:00:00Z"}]}).eventKey,msg.eventKey);
+console.log("WhatsApp assignment payload preparation tests passed; no network or live messages.");
