@@ -31,16 +31,35 @@ const hub=$("#smvBusinessOSHub");if(!hub)return;
 function open(){mount();[".crm-main","#venueManagementSection","#smvBusinessIntelligence","#smvGrowthQualityCentre","#smvLiveOperations","#smvSmartMatchDesk","#smvBusinessOSHub"].forEach(s=>{const e=$(s);if(e)e.hidden=true;});const s=$("#smvPartnerResponseCentre");if(s)s.hidden=false;setNav();s?.scrollIntoView({behavior:"smooth",block:"start"});load();}
 function close(){const s=$("#smvPartnerResponseCentre");if(s)s.hidden=true;const hub=$("#smvBusinessOSHub");if(hub){hub.hidden=false;setNav();}}
 function back(){close();}
-function responseState(a,r){if(r)return norm(r.availability_status);const viewed=!!a.first_viewed_at;return viewed?"waiting":"waiting";}
+function isClosed(a){return closed.has(norm(a.assignment_status).replace(/[-_]/g," "));}
+function responseState(a,r){if(r)return norm(r.availability_status);return isClosed(a)?"closed":"waiting";}
+function responseRows(items,replies){
+ const newest=new Map();
+ for(const r of replies){const id=String(r.assignment_id),prior=newest.get(id);
+ const time=x=>Date.parse(x.updated_at||x.confirmed_at||"")||0;
+ if(!prior||time(r)>time(prior))newest.set(id,r);}
+ return items.map(a=>({a,r:newest.get(String(a.id))||null}));
+}
+function waitingForReply(x){return !x.r&&!isClosed(x.a);}
+function responseAge(a,now=Date.now()){const at=Date.parse(a.assigned_at||a.created_at||"");return Number.isFinite(at)?Math.max(0,now-at):null;}
+function responseSummary(rows){return {assigned:rows.length,available:rows.filter(x=>responseState(x.a,x.r)==="available").length,unavailable:rows.filter(x=>responseState(x.a,x.r)==="unavailable").length,needs:rows.filter(x=>responseState(x.a,x.r)==="needs_info").length,waiting:rows.filter(waitingForReply).length};}
+function sla(a,r,now=Date.now()){
+ if(isClosed(a))return {cls:"done",text:"Assignment closed"};
+ if(r)return {cls:"done",text:"Response received"};
+ const age=responseAge(a,now);
+ if(age===null)return {cls:"warn",text:"Assignment time unavailable"};
+ const mins=Math.floor(age/60000),left=15-mins;
+ return left>0?{cls:"ok",text:"Reply target: "+left+"m left"}:{cls:mins<60?"warn":"late",text:"SLA passed: "+Math.abs(left)+"m ago"};
+}
 function render(){
  const q=norm($("#smvPrcSearch")?.value),sort=$("#smvPrcSort")?.value||"newest";
- let rows=assignments.map(a=>({a,r:responses.find(x=>String(x.assignment_id)===String(a.id))||null}));
+ const allRows=responseRows(assignments,responses);let rows=allRows;
  const state=x=>responseState(x.a,x.r);
- rows=rows.filter(x=>{const s=state(x);if(filter==="responded"&&!x.r)return false;if(["available","unavailable","needs_info"].includes(filter)&&s!==filter)return false;if(filter==="waiting"&&x.r)return false;if(filter==="overdue"&&(x.r||Date.now()-new Date(x.a.assigned_at||x.a.created_at).getTime()<86400000))return false;if(filter==="sla-breached"&&(x.r||Date.now()-new Date(x.a.assigned_at||x.a.created_at).getTime()<15*60000))return false;if(q){const e=x.a.customer_enquiries||{},v=x.a.venues||{},hay=norm([e.customer_name,e.mobile,e.occasion,e.location,v.venue_name,v.city,v.area].join(" "));if(!hay.includes(q))return false;}return true;});
+ rows=rows.filter(x=>{const s=state(x);if(filter==="responded"&&!x.r)return false;if(["available","unavailable","needs_info"].includes(filter)&&s!==filter)return false;if(filter==="waiting"&&!waitingForReply(x))return false;if(filter==="overdue"&&(!waitingForReply(x)||!(responseAge(x.a)>=86400000)))return false;if(filter==="sla-breached"&&(!waitingForReply(x)||!(responseAge(x.a)>=15*60000)))return false;if(q){const e=x.a.customer_enquiries||{},v=x.a.venues||{},hay=norm([e.customer_name,e.mobile,e.occasion,e.location,v.venue_name,v.city,v.area].join(" "));if(!hay.includes(q))return false;}return true;});
  rows.sort((x,y)=>sort==="oldest"?new Date(x.a.assigned_at)-new Date(y.a.assigned_at):sort==="quote-high"?(Number(y.r?.quoted_price)||0)-(Number(x.r?.quoted_price)||0):sort==="quote-low"?(Number(x.r?.quoted_price)||0)-(Number(y.r?.quoted_price)||0):new Date(y.a.assigned_at)-new Date(x.a.assigned_at));
- const available=responses.filter(x=>x.availability_status==="available").length,unavailable=responses.filter(x=>x.availability_status==="unavailable").length,needs=responses.filter(x=>x.availability_status==="needs_info").length,waiting=assignments.length-responses.length;
+ const {available,unavailable,needs,waiting}=responseSummary(allRows);
  $("#smvPrcKpis").innerHTML=[["Assigned",assignments.length],["Available",available],["Unavailable",unavailable],["Needs information",needs],["Awaiting response",waiting]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+fmt(v)+'</strong></div>').join("");
- $("#smvPrcRows").innerHTML=rows.length?rows.map(({a,r})=>{const e=a.customer_enquiries||{},v=a.venues||{},st=r?norm(r.availability_status):"waiting",age=Math.max(0,Math.floor((Date.now()-new Date(a.assigned_at||a.created_at).getTime())/3600000));const badge=st==="available"?"good":st==="unavailable"?"bad":st==="needs_info"?"warn":"pending";return '<tr><td><strong>'+esc(e.customer_name||"Customer")+'</strong><small>'+esc([e.occasion,e.event_date,e.guests?fmt(e.guests)+" guests":null,e.location].filter(Boolean).join(" · "))+'</small><button class="smv-prc-link" type="button" data-open-enquiry="'+esc(a.enquiry_id)+'">Open enquiry →</button></td><td><strong>'+esc(v.venue_name||"Venue")+'</strong><small>'+esc([v.area,v.city].filter(Boolean).join(", "))+'</small></td><td>'+esc(a.assigned_at?new Date(a.assigned_at).toLocaleString("en-IN"):"—")+'<br><span class="smv-prc-sla '+(r?"done":(Date.now()-new Date(a.assigned_at||a.created_at).getTime())<15*60000?"ok":(Date.now()-new Date(a.assigned_at||a.created_at).getTime())<60*60000?"warn":"late")+'">'+(r?"Response received":(()=>{const left=15-Math.floor((Date.now()-new Date(a.assigned_at||a.created_at).getTime())/60000);return left>0?"Reply target: "+left+"m left":"SLA passed: "+Math.abs(left)+"m ago";})())+'</span></td><td><span class="smv-prc-badge '+badge+'">'+(r?esc(r.availability_status.replace("_"," ")):"Awaiting reply")+'</span><small>'+(r&&r.confirmed_at?"Replied "+new Date(r.confirmed_at).toLocaleString("en-IN"):age+"h since assignment")+'</small></td><td>'+(r&&r.quoted_price!=null?"₹"+fmt(r.quoted_price):"—")+'</td><td class="smv-prc-note">'+esc(r?.partner_note||a.partner_note||"No note recorded")+'</td><td>'+(r?.availability_status==="available"?"Review quote & confirm with customer":r?.availability_status==="unavailable"?"Consider another matched venue":r?.availability_status==="needs_info"?"Clarify missing details":age>=24?"Follow up with venue":"Await partner response")+'</td></tr>';}).join(""):'<tr><td colspan="7" class="smv-prc-empty">No assignments match this filter.</td></tr>';
+ $("#smvPrcRows").innerHTML=rows.length?rows.map(({a,r})=>{const e=a.customer_enquiries||{},v=a.venues||{},st=responseState(a,r),elapsed=responseAge(a),age=elapsed===null?null:Math.floor(elapsed/3600000),timer=sla(a,r);const badge=st==="available"?"good":st==="unavailable"?"bad":st==="needs_info"?"warn":"pending";return '<tr><td><strong>'+esc(e.customer_name||"Customer")+'</strong><small>'+esc([e.occasion,e.event_date,e.guests?fmt(e.guests)+" guests":null,e.location].filter(Boolean).join(" · "))+'</small><button class="smv-prc-link" type="button" data-open-enquiry="'+esc(a.enquiry_id)+'">Open enquiry →</button></td><td><strong>'+esc(v.venue_name||"Venue")+'</strong><small>'+esc([v.area,v.city].filter(Boolean).join(", "))+'</small></td><td>'+esc(a.assigned_at?new Date(a.assigned_at).toLocaleString("en-IN"):"—")+'<br><span class="smv-prc-sla '+timer.cls+'">'+esc(timer.text)+'</span></td><td><span class="smv-prc-badge '+badge+'">'+(r?esc(String(r.availability_status||"Unknown").replace("_"," ")):isClosed(a)?"Closed":"Awaiting reply")+'</span><small>'+(r&&r.confirmed_at?"Replied "+new Date(r.confirmed_at).toLocaleString("en-IN"):age===null?"Assignment time unavailable":age+"h since assignment")+'</small></td><td>'+(r&&r.quoted_price!=null?"₹"+fmt(r.quoted_price):"—")+'</td><td class="smv-prc-note">'+esc(r?.partner_note||a.partner_note||"No note recorded")+'</td><td>'+(isClosed(a)?"No further response required":r?.availability_status==="available"?"Review quote & confirm with customer":r?.availability_status==="unavailable"?"Consider another matched venue":r?.availability_status==="needs_info"?"Clarify missing details":age>=24?"Follow up with venue":"Await partner response")+'</td></tr>';}).join(""):'<tr><td colspan="7" class="smv-prc-empty">No assignments match this filter.</td></tr>';
 }
 async function load(){
  if(busy)return;const status=$("#smvPrcStatus"),db=window.getSupabaseClient?.();if(!db){status.textContent="CRM connection not ready. Refresh the workspace and try again.";return;}
@@ -63,5 +82,5 @@ function subscribe(db){
 }
 function start(){mount();setInterval(()=>{if(mounted&&!$("#smvPartnerResponseCentre")?.hidden)render();},60000);}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();
-window.SMVPartnerResponseCentre={open,refresh:load};
+window.SMVPartnerResponseCentre={open,refresh:load,responseRows,responseSummary,sla};
 })();

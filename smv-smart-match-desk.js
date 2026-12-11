@@ -11,26 +11,35 @@ function scoreVenue(lead,venue){
  const reasons=[],warnings=[],blockers=[];let points=0,max=0,known=0;
  const add=(ok,weight,yes,no,isKnown=true)=>{max+=weight;if(isKnown)known+=weight;if(ok)points+=weight;reasons.push(ok?yes:no);};
  const area=norm(lead.location),venueArea=norm([venue.area,venue.city,venue.address].filter(Boolean).join(" "));
- const loc=!!area&&!!venueArea&&(venueArea.includes(area)||area.includes(norm(venue.area))||area.includes(norm(venue.city)));
+ const locality=norm(venue.area),city=norm(venue.city);
+ const loc=!!area&&!!venueArea&&(venueArea.includes(area)||(!!locality&&area.includes(locality))||(!!city&&area.includes(city)));
  add(loc,25,loc?"Locality text matches":"Area/city differs or is not recorded",!!area&&!!venueArea);
  const guests=Number(lead.guests)||0,cap=Number(venue.capacity_max)||0,capKnown=cap>0,capFit=guests>0&&cap>=guests;
  add(capFit,25, "Listed capacity fits",capKnown?"Listed maximum capacity is below guest count":"Capacity not recorded",capKnown&&guests>0);
- const pp=Number(venue.price_max_per_person)||0,bpp=Number(lead.budget_per_person)||0;
+ const pp=Number(venue.price_min_per_person)||Number(venue.price_max_per_person)||0,bpp=Number(lead.budget_per_person)||0;
  const priceKnown=pp>0&&bpp>0,priceFit=priceKnown&&pp<=bpp;
- add(priceFit,20,"Listed per-person price ceiling fits","Price not recorded or may exceed per-person budget",priceKnown);
+ add(priceFit,20,"Listed starting price fits","Price not recorded or may exceed per-person budget",priceKnown);
  const event=norm(lead.occasion),types=Array.isArray(venue.event_types)?venue.event_types.map(norm):[];
  const eventKnown=types.length>0||!!venue.description||!!venue.matching_notes;
  const eventFit=!!event&&((types.some(t=>t.includes(event)||event.includes(t)))||norm((venue.description||"")+" "+(venue.matching_notes||"")).includes(event));
  add(eventFit,10,"Event suitability appears in venue profile","Event suitability needs confirmation",eventKnown);
- const food=norm(lead.food_preference),foodKnown=!!food,foodFit=!food||norm((venue.food_options||"")+" "+(venue.description||"")).includes(food);
- add(foodFit,5, "Food preference appears compatible","Food preference not confirmed",foodKnown&&!!venue.food_options);
+ const food=norm(lead.food_preference);
+ const nonVeg=/\bnon ?veg(?:etarian)?\b/.test(food),both=/\b(both|veg and non veg)\b/.test(food),jain=/\bjain\b/.test(food),veg=!nonVeg&&/\bveg(?:etarian)?\b/.test(food);
+ const requiredFood=both?["food_veg","food_non_veg"]:nonVeg?["food_non_veg"]:veg&&!jain?["food_veg"]:[];
+ const foodKnown=requiredFood.length>0&&requiredFood.every(k=>typeof venue[k]==="boolean");
+ const foodFit=foodKnown&&requiredFood.every(k=>venue[k]===true);
+ if(requiredFood.length){add(foodFit,5,"Recorded food preference fits","Food preference not confirmed or incompatible",foodKnown);
+ if(requiredFood.some(k=>venue[k]===false))blockers.push("Recorded food preference is incompatible");
+ if(!foodKnown)warnings.push("Food service requires venue confirmation");}
+ if(jain)warnings.push("Jain food requires venue confirmation");
  const verified=norm(venue.venue_status)==="approved"&&norm(venue.verification_status)==="verified";
  if(!verified)blockers.push("Venue is not both approved and verified");
  if(guests&&capKnown&&!capFit)blockers.push("Capacity below guest requirement");
- if(bpp&&pp&&pp>bpp)blockers.push("Per-person price ceiling exceeds budget");
+ if(bpp&&pp&&pp>bpp)blockers.push("Listed starting price exceeds budget");
  if(lead.event_date)warnings.push("Event-date availability requires partner confirmation");
  if(!capKnown)warnings.push("Capacity is missing");
- if(!priceKnown)warnings.push("Per-person pricing is missing");
+ if(!priceKnown)warnings.push("Per-person pricing or budget needs confirmation");
+ if(bpp&&Number(venue.price_max_per_person)>bpp&&priceFit)warnings.push("Some packages may exceed the budget; confirm a suitable quote");
  if(!loc)warnings.push("Locality is not an exact text match");
  const score=max?Math.round(points/max*100):0,confidence=max?Math.round(known/max*100):0;
  return {score,confidence,verified,eligible:blockers.length===0,reasons,warnings,blockers,capacity:capKnown?cap:null,capacityFit:capFit,pricePerPerson:pp||null,priceFit,locationFit:loc,availability:"confirmation_required"};
@@ -75,7 +84,7 @@ async function load(force){
  try{
  const [lr,vr]=await Promise.all([
  db.from("customer_enquiries").select("id,location,occasion,guests,budget_per_person,food_preference,event_date,status,created_at").order("created_at",{ascending:false}).limit(3000),
- db.from("venues").select("id,venue_name,city,area,address,venue_type,capacity_min,capacity_max,price_min_per_person,price_max_per_person,venue_status,verification_status,event_types,description,matching_notes,food_options").limit(3000)
+ db.from("venues").select("id,venue_name,city,area,address,venue_type,capacity_min,capacity_max,price_min_per_person,price_max_per_person,venue_status,verification_status,event_types,description,matching_notes,food_veg,food_non_veg").limit(3000)
  ]);
  if(lr.error)throw lr.error;if(vr.error)throw vr.error;
  leads=(lr.data||[]).filter(l=>!closed.has(norm(l.status)));venues=(vr.data||[]).filter(v=>norm(v.venue_status)==="approved"&&norm(v.verification_status)==="verified");
