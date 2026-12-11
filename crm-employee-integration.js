@@ -39,26 +39,8 @@ window.startEmployeeIntegration=async function(client){
    event.preventDefault();event.stopImmediatePropagation();
    const phone=assignedVenueWhatsAppPhone();
    if(!phone){alert('Customer mobile number is missing or invalid.');return;}
-   const venueNames=[...document.querySelectorAll('#venueAssignmentList [data-assigned-venue-whatsapp]')]
-    .map(item=>String(item.dataset.venueName||'').trim())
-    .filter((name,index,names)=>name&&names.indexOf(name)===index);
-   if(!venueNames.length)venueNames.push(button.dataset.venueName||'Assigned Venue');
-   const venueList=venueNames.map((name,index)=>(index+1)+'. '+name.replace(/[\r\n]/g,' ').trim()).join('\n');
-   const text=[
-    '*Select My Venue*',
-    '',
-    'Hello!',
-    '',
-    'Calls have been arranged with the following venue(s):',
-    '',
-    venueList,
-    '',
-    'Please answer calls from these venues.',
-    '',
-    'For any assistance, contact Select My Venue.',
-    '',
-    'https://selectmyvenue.com/'
-   ].join('\n');
+   const text=typeof buildCustomerAssignmentMessage==='function'?buildCustomerAssignmentMessage(currentAssignmentLead()?.id):'';
+   if(!text){alert('Assigned venue details unavailable. Refresh before sending.');return;}
    window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(text),'_blank','noopener,noreferrer');
   },true);
  }
