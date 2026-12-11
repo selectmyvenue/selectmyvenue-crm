@@ -34,6 +34,7 @@ assert.equal(d.querySelector('.crm-main').hidden,true,'opening the hub hides the
 hub.querySelector('[data-hub-action="home"]').click();
 assert.equal(hub.hidden,true,'back action closes the hub');
 assert.equal(d.querySelector('.crm-main').hidden,false,'back action restores Customer Enquiries');
+const tool=d.createElement('section');tool.id='smvCustomer360';d.body.appendChild(tool);w.SMVBusinessOS.showLeads();assert.equal(tool.hidden,true,'return navigation closes other tools');
 const mobileMenu=d.createElement('div');mobileMenu.id='smvMobileMoreMenu';mobileMenu.className='smv-mobile-more-menu';mobileMenu.innerHTML='<button data-smv-more="venues">Venues</button>';d.body.appendChild(mobileMenu);
 d.defaultView.MutationObserver; 
 // The mutation observer adds a phone-menu entry when the mobile More menu is created.

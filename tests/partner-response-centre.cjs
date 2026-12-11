@@ -6,4 +6,4 @@ const summary=engine.responseSummary(engine.responseRows(records,replies));asser
 assert.equal(engine.sla(records[1],null,now).text,"Assignment closed");
 assert.equal(engine.sla(records[0],null,now).text,"SLA passed: 5m ago");
 assert.equal(engine.sla(records[3],null,now).text,"Assignment time unavailable");
-console.log("SMV Partner Response Centre safety contracts passed.");
+assert.equal(engine.partnerAccess({venue_id:"a"},[{venue_id:"a",is_active:true}]),true);assert.equal(engine.partnerAccess({venue_id:"a"},[{venue_id:"b",is_active:true}]),false);console.log("SMV Partner Response Centre safety contracts passed.");
