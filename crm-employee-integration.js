@@ -640,14 +640,18 @@ if(effectiveBudget>0){criteria++;relevantWeight+=15;if(!pmin)warnings.push("Pric
    return m.score>=50?'possible':'low';
  }
  function smvShortlist(lead,venues,assigned) {
-   if(!lead||['booked','closed','lost','not-interested'].includes(norm(lead.status)))return [];
-   const spec=smvLeadSpec(lead);if(!spec.location||!spec.occasion||!clean(lead.event_date))return [];
+   if(!lead||['booked','converted','closed','lost','cancelled','not interested'].includes(norm(lead.status).replace(/[-_]+/g,' ')))return [];
+   const spec=smvLeadSpec(lead);if(!spec.location||!spec.occasion||!clean(lead.event_date)||!(spec.guests>0))return [];
    const remaining=Math.max(0,2-assigned.size);if(!remaining)return[];
    const isTestLikeVenue=v=>/\btest\b|\bdummy\b|\bsample\b/i.test(smvText(v?.venue_name));
-   const rows=venues.filter(v=>v.venue_status==='approved'&&v.verification_status==='verified'&&!assigned.has(String(v.id))&&!isTestLikeVenue(v))
+   const rows=venues.filter(v=>v.venue_status==='approved'&&v.verification_status==='verified'&&!['paused','cancelled'].includes(norm(v.plan_status))&&!assigned.has(String(v.id))&&!isTestLikeVenue(v))
      .map(v=>({v,m:smartMatch(v,lead)}))
      .filter(x=>!x.m.hardFail&&!x.m.warnings.some(w=>/budget exceeds|Event type unknown/i.test(w)))
      .filter(x=>!spec.rooms||!x.m.warnings.some(w=>/^Rooms unknown/i.test(w)))
+     .filter(x=>Number(x.v.capacity_max)>=spec.guests)
+     .filter(x=>!spec.veg||smvVenueFoodSupport(x.v,'').veg)
+     .filter(x=>!spec.nonveg||smvVenueFoodSupport(x.v,'').nonveg)
+     .filter(x=>!(spec.budget>0||spec.totalBudget>0)||Number(x.v.price_min_per_person||x.v.budget_min)>0)
      .filter(x=>{const preferred=clean(lead.preferred_area);if(!preferred||smvIsBroadLocation(preferred))return x.m.locationMatch||x.m.sameRegion;const locality=smvText(preferred.replace(/\b(delhi ncr|new delhi|delhi|gurgaon|gurugram|manesar|noida|greater noida|faridabad|ghaziabad)\b/gi,' '));const venueText=smvText([x.v.area,x.v.address,x.v.address_line,x.v.venue_name,x.v.location].filter(Boolean).join(' '));return !!locality&&venueText.includes(locality)})
      .sort(smvCompareMatches);
    const reliable=rows.filter(x=>['strong','possible'].includes(smvMatchTier(x.m)));
