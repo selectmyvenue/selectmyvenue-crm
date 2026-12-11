@@ -41,7 +41,7 @@ function mount(){
  '<button type="button" class="smv-hub-card" data-hub-action="automation"><span class="smv-hub-icon">⌘</span><strong>Automation Centre</strong><small>Prioritised overdue, unassigned and pending work alerts</small><em>Open action centre →</em></button>'+
  '</div><p class="smv-hub-foot">Some reports use existing CRM records only. External ad spend and ROAS require a connected reporting sync; automated messages and record changes remain human-controlled.</p>';
  document.body.appendChild(hub);
- hub.addEventListener("click",e=>{const b=e.target.closest("[data-hub-action]");if(!b)return;const a=b.dataset.hubAction;hideTools();
+ hub.addEventListener("click",e=>{const b=e.target.closest("[data-hub-action]");if(!b)return;const a=b.dataset.hubAction;if(!["billing","hr"].includes(a))hideTools();
   if(a==="home"){showLeads();$("#leadManagementSection")?.scrollIntoView({behavior:"smooth",block:"start"});return;}
   if(a==="customer"){if(window.SMVCustomer360?.open){window.SMVCustomer360.open();return;}showLeads();return;}
   if(a==="ai"){if(window.SMVSmartMatchDesk?.open){window.SMVSmartMatchDesk.open();return;}showLeads();$("#leadsTableBody")?.scrollIntoView({behavior:"smooth",block:"start"});return;}
