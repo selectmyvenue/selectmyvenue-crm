@@ -115,4 +115,5 @@ check('this audit adds no production schema, RLS, or environment configuration c
   assert.equal(fs.existsSync(path.join(root, '.env')), false, 'Do not commit a local .env file');
 });
 
+check('finance queue and HR duplicate warning use existing records only',()=>{const b=read('billing/index.html'),h=read('hr/index.html');assert.match(b,/smvFinanceFilter/);assert.match(b,/function renderFinancePulse/);assert.match(h,/A people record already uses this phone or email/);assert.match(h,/function csvCell/);});
 console.log('PASS full CRM static audit: ' + checks.length + ' contract groups');
