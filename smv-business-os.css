@@ -28,3 +28,35 @@
 @media(max-width:600px){
  #crmAccountMenuPanel{max-height: calc(100dvh - max(88px,env(safe-area-inset-top) + 64px));}
 }
+
+/* Premium enterprise workspace system: intentionally isolated from the lead table and assignment modal. */
+#smvBusinessOSHub{box-sizing:border-box;width:min(1560px,calc(100% - 32px));padding:20px;background:#f4f7f5;border:1px solid #d7e2dc;box-shadow:0 12px 36px #143f3410}
+#smvBusinessOSHub .smv-hub-head{padding:24px 26px;border-radius:15px;background:linear-gradient(120deg,#103d32,#245e4b);color:#fff;align-items:center}
+#smvBusinessOSHub .smv-hub-head h1{color:#fff;font-size:clamp(24px,3vw,34px);letter-spacing:-.035em}
+#smvBusinessOSHub .smv-hub-head h1 span{color:#f0d49b}
+#smvBusinessOSHub .smv-hub-kicker{color:#e6cb90}
+#smvBusinessOSHub .smv-hub-head p{color:#e0ede6;max-width:680px}
+#smvBusinessOSHub .smv-hub-home{background:#ffffff14;border-color:#ffffff55;color:#fff}
+#smvBusinessOSHub .smv-hub-toolbar{display:grid;grid-template-columns:minmax(180px,1fr) minmax(180px,.7fr) auto;align-items:end;gap:14px;padding:0 0 16px}
+#smvBusinessOSHub .smv-hub-toolbar label{display:block;color:#38584c;font-size:12px;font-weight:750;margin-bottom:5px}
+#smvBusinessOSHub .smv-hub-toolbar input,#smvBusinessOSHub .smv-hub-toolbar select{width:100%;box-sizing:border-box;min-height:44px;padding:9px 12px;border:1px solid #bccfc5;border-radius:9px;background:#fff;color:#17463a;font-size:14px}
+#smvHubCount{font-size:12px;color:#486359;padding:12px 4px}
+#smvHubEmpty{padding:16px;background:#fff;border:1px solid #d7e2dc;border-radius:10px;color:#45665a}
+#smvBusinessOSHub .smv-hub-card[hidden]{display:none!important}
+#smvBusinessOSHub .smv-hub-card{min-height:156px;padding:18px;gap:7px;border-radius:12px;border-color:#d4e1da;box-shadow:0 2px 5px #173f3707}
+#smvBusinessOSHub .smv-hub-icon{width:36px;height:36px;background:#e3efe8;color:#174d3b;border-radius:9px}
+#smvBusinessOSHub .smv-hub-card strong{font-size:16px;color:#173f34;line-height:1.3}
+#smvBusinessOSHub .smv-hub-card small{font-size:13px;color:#4e665b;line-height:1.45}
+#smvBusinessOSHub .smv-hub-card em{font-size:12px;color:#14684c}
+#smvBusinessOSHub .smv-hub-card[data-tool-group="discovery"]{border-top:3px solid #a9884c}
+#smvBusinessOSHub .smv-hub-card:focus-visible,#smvBusinessOSHub input:focus-visible,#smvBusinessOSHub select:focus-visible{outline:3px solid #b18e49;outline-offset:2px}
+#smvBusinessOSHub .smv-hub-foot{color:#4d6559;font-size:12px}
+:is(#smvBusinessIntelligence,#smvGrowthQualityCentre,#smvLiveOperations,#smvSmartMatchDesk,#smvPartnerResponseCentre,#smvCustomer360,#smvVenueTrustCentre) :is(.smv-bi-header,.smv-gq-head,.smv-live-head,.smv-match-head,.smv-prc-head,.smv-c360-head,.smv-vtc-head){padding:20px;border-radius:12px;background:linear-gradient(120deg,#123f34,#235e4b);color:#fff;margin-bottom:14px}
+:is(#smvBusinessIntelligence,#smvGrowthQualityCentre,#smvLiveOperations,#smvSmartMatchDesk,#smvPartnerResponseCentre,#smvCustomer360,#smvVenueTrustCentre) :is(.smv-bi-header,.smv-gq-head,.smv-live-head,.smv-match-head,.smv-prc-head,.smv-c360-head,.smv-vtc-head) :is(h1,h2){color:#fff!important}
+:is(#smvBusinessIntelligence,#smvGrowthQualityCentre,#smvLiveOperations,#smvSmartMatchDesk,#smvPartnerResponseCentre,#smvCustomer360,#smvVenueTrustCentre) :is(.smv-bi-header,.smv-gq-head,.smv-live-head,.smv-match-head,.smv-prc-head,.smv-c360-head,.smv-vtc-head) :is(h1 span,h2 span,[class$="-kicker"]){color:#f0d49b!important}
+:is(#smvBusinessIntelligence,#smvGrowthQualityCentre,#smvLiveOperations,#smvSmartMatchDesk,#smvPartnerResponseCentre,#smvCustomer360,#smvVenueTrustCentre) :is(.smv-bi-header,.smv-gq-head,.smv-live-head,.smv-match-head,.smv-prc-head,.smv-c360-head,.smv-vtc-head) p{color:#e0ede6!important;line-height:1.5;font-size:13px}
+#smvSmartMatchDesk .smv-match-card>header strong,#smvVenueTrustCentre .smv-vtc-row strong{font-size:14px}
+#smvSmartMatchDesk :is(.smv-match-explain p,.smv-match-warning p,.smv-match-tags span,.smv-match-facts small),#smvVenueTrustCentre :is(.smv-vtc-checks small,.smv-vtc-row small){font-size:12px;color:#40594d}
+#smvSmartMatchDesk .smv-match-card-foot button{font-size:12px;min-height:36px}
+@media(max-width:600px){#smvBusinessOSHub{width:calc(100% - 16px);padding:12px}#smvBusinessOSHub .smv-hub-head{padding:16px;align-items:stretch}#smvBusinessOSHub .smv-hub-toolbar{grid-template-columns:1fr;gap:8px}#smvHubCount{padding:2px}#smvBusinessOSHub .smv-hub-card{min-height:120px}}
+@media(prefers-reduced-motion:reduce){#smvBusinessOSHub .smv-hub-card{transition:none}}

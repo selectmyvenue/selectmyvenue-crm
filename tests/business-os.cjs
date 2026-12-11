@@ -28,6 +28,11 @@ assert(d.getElementById('smvAccountBusinessIntelligenceBtn'),'Account menu expos
 for(const action of ['operations','matching','customer360','partner','trust','venues'])assert(d.querySelector('[data-smv-account-action="'+action+'"]'),'Account menu exposes '+action+' workspace');
 assert(!d.querySelector('.crm-top-nav #smvBusinessIntelligenceBtn'),'Business Intelligence is not a top-level header item');
 assert.equal(hub.querySelectorAll('.smv-hub-card').length,9,'all nine distinct feature destinations are present');
+const search=d.getElementById('smvHubSearch'),category=d.getElementById('smvHubCategory');
+search.value='billing';search.dispatchEvent(new w.Event('input'));assert.equal(hub.querySelectorAll('.smv-hub-card:not([hidden])').length,1);
+search.value='not-a-tool';search.dispatchEvent(new w.Event('input'));assert.equal(d.getElementById('smvHubEmpty').hidden,false);
+search.value='';search.dispatchEvent(new w.Event('input'));category.value='inventory';category.dispatchEvent(new w.Event('change'));assert.equal(hub.querySelectorAll('.smv-hub-card:not([hidden])').length,2);
+category.value='all';category.dispatchEvent(new w.Event('change'));assert.equal(hub.querySelectorAll('.smv-hub-card:not([hidden])').length,9);
 d.getElementById('smvAccountBusinessOSBtn').click();
 assert.equal(hub.hidden,false,'Account menu Business OS button opens the hub');
 assert.equal(d.querySelector('.crm-main').hidden,true,'opening the hub hides the lead workspace without removing it');

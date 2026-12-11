@@ -2,7 +2,10 @@
 (function(){
 "use strict";
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
-const BI_URL="billing/?v=20261002-renewal-term-8";
+const BI_URL="billing/?v=20261211-premium-4";
+const groups={ai:"discovery",venues:"inventory",plans:"inventory",bi:"management",team:"management",billing:"management",hr:"management",marketing:"management",automation:"operations",smvLiveOperationsCard:"operations",smvSmartMatchCard:"discovery",smvPartnerResponseCard:"operations",smvCustomer360Card:"operations",smvVenueTrustCard:"inventory",smvGrowthQualityCard:"management"};
+function filterTools(hub){const query=($("#smvHubSearch",hub)?.value||"").trim().toLowerCase(),category=$("#smvHubCategory",hub)?.value||"all";const cards=Array.from(hub.querySelectorAll(".smv-hub-card"));let visible=0;cards.forEach(c=>{const group=groups[c.dataset.hubAction||c.id]||"operations";c.dataset.toolGroup=group;const show=(category==="all"||group===category)&&(!query||c.textContent.toLowerCase().includes(query));c.hidden=!show;if(show)visible++;});const count=$("#smvHubCount",hub);if(count)count.textContent=visible+" of "+cards.length+" tools";const empty=$("#smvHubEmpty",hub);if(empty)empty.hidden=visible!==0;}
+
 function setActive(id){$$(".crm-top-nav .crm-nav-item").forEach(x=>{const active=x.id===id;x.classList.toggle("active",active);if(active)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current");});}
 const toolSections=["#smvBusinessOSHub","#smvBusinessIntelligence","#smvGrowthQualityCentre","#smvLiveOperations","#smvSmartMatchDesk","#smvPartnerResponseCentre","#smvCustomer360","#smvVenueTrustCentre"];
 function hideTools(){toolSections.forEach(s=>{const e=$(s);if(e)e.hidden=true;});}
@@ -27,8 +30,8 @@ function mount(){
  });});
  if($("#smvBusinessOSHub"))return;
  const hub=document.createElement("section");hub.id="smvBusinessOSHub";hub.hidden=true;hub.setAttribute("aria-label","SMV Business OS tools");
- hub.innerHTML='<header class="smv-hub-head"><div><div class="smv-hub-kicker">SELECT MY VENUE · MASTER CRM</div><h1>Business <span>OS</span></h1><p>Your operational tools, one tap away. Customer Enquiries remains your home workspace.</p></div><button type="button" class="smv-hub-home" data-hub-action="home">← Back to Enquiries</button></header>'+
- '<div class="smv-hub-grid">'+
+ hub.innerHTML='<header class="smv-hub-head"><div><div class="smv-hub-kicker">SELECT MY VENUE · MASTER CRM</div><h1>Business <span>Operating System</span></h1><p>One workspace for venue discovery, customer operations, partner management and business control.</p></div><button type="button" class="smv-hub-home" data-hub-action="home">← Back to Enquiries</button></header>'+
+ '<div class="smv-hub-toolbar"><div><label for="smvHubSearch">Find a workspace</label><input id="smvHubSearch" type="search" placeholder="Search matching, billing, customers…" autocomplete="off"></div><div><label for="smvHubCategory">Category</label><select id="smvHubCategory"><option value="all">All workspaces</option><option value="discovery">Smart discovery</option><option value="operations">Customer &amp; partner operations</option><option value="inventory">Venue inventory</option><option value="management">Business management</option></select></div><span id="smvHubCount" role="status" aria-live="polite"></span></div><p id="smvHubEmpty" hidden>No matching tools. Try a different search or category.</p><div class="smv-hub-grid">'+
  
  '<button type="button" class="smv-hub-card" data-hub-action="ai"><span class="smv-hub-icon">✦</span><strong>AI Venue Discovery</strong><small>Explainable venue matches, confidence and side-by-side comparison</small><em>Open from Assign Venues →</em></button>'+
  '<button type="button" class="smv-hub-card" data-hub-action="venues"><span class="smv-hub-icon">⌂</span><strong>Venue Inventory</strong><small>Partner venues, profile details and listing operations</small><em>Open venue management →</em></button>'+
@@ -41,6 +44,7 @@ function mount(){
  '<button type="button" class="smv-hub-card" data-hub-action="automation"><span class="smv-hub-icon">⌘</span><strong>Automation Centre</strong><small>Prioritised overdue, unassigned and pending work alerts</small><em>Open action centre →</em></button>'+
  '</div><p class="smv-hub-foot">Some reports use existing CRM records only. External ad spend and ROAS require a connected reporting sync; automated messages and record changes remain human-controlled.</p>';
  document.body.appendChild(hub);
+ const applyFilter=()=>filterTools(hub);$("#smvHubSearch",hub).addEventListener("input",applyFilter);$("#smvHubCategory",hub).addEventListener("change",applyFilter);new MutationObserver(applyFilter).observe($(".smv-hub-grid",hub),{childList:true});applyFilter();
  hub.addEventListener("click",e=>{const b=e.target.closest("[data-hub-action]");if(!b)return;const a=b.dataset.hubAction;if(!["billing","hr"].includes(a))hideTools();
   if(a==="home"){showLeads();$("#leadManagementSection")?.scrollIntoView({behavior:"smooth",block:"start"});return;}
   if(a==="customer"){if(window.SMVCustomer360?.open){window.SMVCustomer360.open();return;}showLeads();return;}

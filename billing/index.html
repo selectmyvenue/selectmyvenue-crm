@@ -1474,7 +1474,8 @@ async function confirmPaid(){
   finally{$("confirmPaid").disabled=false;}
 }
 function remind(r){
-  const v=venue();const msg="Hello "+(v?.contact_person||"")+",\n\nThis is a payment reminder from Select My Venue.\nVenue: "+(v?.venue_name||"")+"\nPlan: "+r.plan_name+"\nAmount: "+money(r.total_amount??r.amount)+"\nRecord: "+r.record_number+"\nDue date: "+fmtDate(r.due_date)+"\n\nPlease arrange the payment at your convenience.\n\nRegards,\nSelect My Venue";
+  if(!r||r.status!=="pending"){toast("Only pending payments can be reminded.",true);return;}
+  const v=venues.find(item=>String(item.id)===String(r.venue_id));if(!v){toast("Venue for this billing record is unavailable. Refresh before sending.",true);return;}const msg="Hello "+(v?.contact_person||"")+",\n\nThis is a payment reminder from Select My Venue.\nVenue: "+(v?.venue_name||"")+"\nPlan: "+r.plan_name+"\nAmount: "+money(r.total_amount??r.amount)+"\nRecord: "+r.record_number+"\nDue date: "+fmtDate(r.due_date)+"\n\nPlease arrange the payment at your convenience.\n\nRegards,\nSelect My Venue";
   const digits=String(v?.contact_mobile||v?.whatsapp_number||"").replace(/\D/g,"");
   if(digits.length>=10){const phone=digits.length===10?"91"+digits:digits;window.open("https://wa.me/"+phone+"?text="+encodeURIComponent(msg),"_blank","noopener");return;}
   navigator.clipboard?.writeText(msg).then(()=>toast("Reminder copied to clipboard."),()=>toast("Reminder could not be copied.",true));
