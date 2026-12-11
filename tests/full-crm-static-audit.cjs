@@ -99,6 +99,7 @@ check('Billing Centre retains session and active-staff authorization checks', ()
   assert.match(html, /sb\.auth\.getSession\(\)/);
   assert.match(html, /sb\.rpc\(["']smv_is_active_staff["']\)/);
   assert.match(html, /billing_admin_only/);
+  assert.match(html,/function remind\(r\)\{[\s\S]*?venues\.find\(item=>String\(item\.id\)===String\(r\.venue_id\)\)/);
 });
 
 check('current CRM source still references the existing customer enquiry workflow', () => {
