@@ -4,7 +4,7 @@
 const $=(s,r=document)=>r.querySelector(s);
 const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const closed=new Set(["booked","converted","lost","closed","cancelled","not-interested"]);
-let mounted=false,busy=false,channel=null,last=null;
+let mounted=false,busy=false,channel=null,last=null,realtimeState="not connected",refreshQueued=false;
 const fmt=n=>new Intl.NumberFormat("en-IN").format(Number(n)||0);
 function nav(id){document.querySelectorAll(".crm-top-nav .crm-nav-item").forEach(x=>{const a=x.id===id;x.classList.toggle("active",a);if(a)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current");});}
 function hideOthers(){[".crm-main","#venueManagementSection","#smvBusinessOSHub","#smvBusinessIntelligence","#smvGrowthQualityCentre"].forEach(s=>{const e=$(s);if(e)e.hidden=true;});}
@@ -53,7 +53,7 @@ function render(d){
  $("#smvLivePartner").innerHTML='<div class="smv-live-stats"><div><span>Viewed</span><strong>'+fmt(viewed)+'</strong></div><div><span>Contacted</span><strong>'+fmt(contacted)+'</strong></div><div><span>Site visits</span><strong>'+fmt(visits)+'</strong></div></div><p class="smv-live-note">Only recorded timestamps are counted. A missing timestamp is not proof of partner inactivity.</p>';
 }
 async function refresh(){
- if(busy)return;const status=$("#smvLiveStatus"),db=window.getSupabaseClient?.();if(!db){if(status)status.textContent="CRM database client is not ready. Reload the workspace or try again.";return;}
+ if(busy){refreshQueued=true;return;}const status=$("#smvLiveStatus"),db=window.getSupabaseClient?.();if(!db){if(status)status.textContent="CRM database client is not ready. Reload the workspace or try again.";return;}
  busy=true;if(status)status.textContent="Refreshing authorised live operations data…";
  try{
   const [lr,vr,ar]=await Promise.all([
@@ -63,16 +63,16 @@ async function refresh(){
   ]);
   for(const r of [lr,vr,ar])if(r.error)throw r.error;
   last={leads:lr.data||[],venues:vr.data||[],assignments:ar.data||[]};render(last);
-  if(status)status.textContent="Data refreshed "+new Date().toLocaleTimeString("en-IN")+" · "+fmt(last.leads.length)+" enquiries · "+fmt(last.venues.length)+" venues · "+(channel?"Realtime subscription active (if enabled)":"Manual refresh available");
+  if(status)status.textContent="Data refreshed "+new Date().toLocaleTimeString("en-IN")+" · "+fmt(last.leads.length)+" enquiries · "+fmt(last.venues.length)+" venues · "+("Realtime: "+realtimeState+" · manual refresh available");
  }catch(e){console.error("SMV Live Operations refresh failed",e);if(status)status.textContent="Live operations could not refresh: "+(e?.message||"connection or access issue")+". Existing records are unchanged.";}
- finally{busy=false;}
+ finally{busy=false;if(refreshQueued){refreshQueued=false;if(!$("#smvLiveOperations")?.hidden)setTimeout(refresh,150);}}
 }
 function subscribe(){
  if(channel)return;const db=window.getSupabaseClient?.();if(!db?.channel)return;
  try{
   channel=db.channel("smv-live-operations-"+Math.random().toString(36).slice(2));
   ["customer_enquiries","venues","venue_enquiry_assignments","lead_followups","crm_activity_log"].forEach(table=>channel.on("postgres_changes",{event:"*",schema:"public",table},()=>{if(!$("#smvLiveOperations")?.hidden)refresh();}));
-  channel.subscribe(state=>{const s=$("#smvLiveStatus");if(s&&state==="SUBSCRIBED")s.textContent="Realtime subscription connected · authorised data only. Manual refresh remains available.";if(s&&["CHANNEL_ERROR","TIMED_OUT","CLOSED"].includes(state))s.textContent="Realtime is unavailable for one or more tables. Manual refresh remains available.";});
+  channel.subscribe(state=>{realtimeState=state==="SUBSCRIBED"?"connected":["CHANNEL_ERROR","TIMED_OUT","CLOSED"].includes(state)?"unavailable":"connecting";const s=$("#smvLiveStatus");if(s&&state==="SUBSCRIBED")s.textContent="Realtime subscription connected · authorised data only. Manual refresh remains available.";if(s&&["CHANNEL_ERROR","TIMED_OUT","CLOSED"].includes(state))s.textContent="Realtime is unavailable for one or more tables. Manual refresh remains available.";});
  }catch(e){channel=null;console.warn("SMV realtime subscription unavailable",e);}
 }
 function start(){mount();["#crmLeadManagementBtn","#venueManagementBtn","#smvBusinessIntelligenceBtn","#smvBusinessOSHubBtn"].forEach(sel=>$(sel)?.addEventListener("click",()=>{const s=$("#smvLiveOperations");if(s)s.hidden=true;}));}
