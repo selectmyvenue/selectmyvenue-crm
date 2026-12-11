@@ -1134,6 +1134,14 @@ renderAssignmentSummary();};}catch(e){console.warn('Assignment renderer could no
 @media(max-width:900px){.smv-brief-line{flex-wrap:wrap!important}.smv-brief-fields{order:3;width:100%!important;overflow-x:auto!important}.smv-brief-customer{min-width:0!important;flex:1!important}}
 @media(max-width:600px){.smv-brief-fields{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}.smv-brief-fields>span{min-width:0!important}.smv-brief-actions{margin-left:auto!important}.smv-brief-missing{font-size:9px!important}}
 `;document.head.appendChild(s);}
+ // Expose only read-only matching operations; no assignment or geocode writes.
+ window.SMVMatchingEngine=Object.freeze({
+   score:(lead,venue)=>smartMatch(venue,lead),
+   tier:smvMatchTier,
+   rank:(lead,venues)=>venues.map(v=>({v,m:smartMatch(v,lead)})).sort(smvCompareMatches),
+   readiness:(lead,venue)=>smvReadiness(venue,lead),
+   requirements:smvLeadSpec
+ });
  window.smvGetAssignmentSelection=()=>[...selectedNow];
  window.smvAssignmentSelectionTouched=()=>smvSelectionTouched;
  window.smvRemoveAssignmentSelection=id=>{selectedNow.delete(String(id));smvSelectionTouched=true;try{renderAssignmentSummary();}catch(_){}};
