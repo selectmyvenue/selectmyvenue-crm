@@ -7726,6 +7726,27 @@ function getCustomerWhatsAppNumber(mobile) {
     if (digits.length === 12 && digits.startsWith("91")) return digits;
     return "";
 }
+// Customer confirmation uses saved assignment records, never visible filtered cards.
+function buildCustomerAssignmentMessage(enquiryId) {
+    const cleanLine = value => String(value ?? "").replace(/[\r\n]+/g, " ").trim();
+    const key = value => cleanLine(value).toLowerCase();
+    const activeIds = [...new Set(allVenueAssignments.filter(a => String(a.enquiry_id) === String(enquiryId) && !["cancelled","lost","closed"].includes(key(a.assignment_status))).map(a => String(a.venue_id)))];
+    if (!activeIds.length) return "";
+    const modalRows = String(assignmentCurrentLead?.id) === String(enquiryId) ? assignmentVenueRows : [];
+    const lines = [];
+    for (const id of activeIds) {
+        const v = {...(assignedVenueDetails[id] || {}), ...(modalRows.find(row => String(row.id) === id) || {})};
+        const name = cleanLine(v.venue_name);
+        if (!name) return ""; // Refuse an incomplete confirmation; refresh first.
+        const parts = [name];
+        for (const value of [v.area,v.city]) {
+            const text = cleanLine(value).replace(/_/g," ");
+            if (text && !parts.some(p => key(p) === key(text))) parts.push(text);
+        }
+        lines.push(parts.join(", "));
+    }
+    return ["*Select My Venue*","","Hello!","","Your enquiry has been shared with:","",lines.map((line,i)=>(i+1)+". "+line).join("\n"),"",lines.length===1?"Please expect a call from the venue.":"Please expect calls from these venues.","","For assistance, contact us.","","https://selectmyvenue.com/"].join("\n");
+}
 function renderLeadVenueAssignments(enquiryId) {
     const container = document.getElementById("leadVenueAssignments");
     const count = document.getElementById("leadVenueAssignmentCount");
@@ -7777,13 +7798,8 @@ function renderLeadVenueAssignments(enquiryId) {
                 showToast("Customer mobile number is missing or invalid.", "error");
                 return;
             }
-            const message = [
-                "Select My Venue 😊", "",
-                "Aapki enquiry *" + venueName + "* ke saath share ki hai.",
-                "Please venue ki call receive karein.", "",
-                "More celebration options: https://selectmyvenue.com/", "",
-                "Aapki celebrations ho aur bhi special! 🎉"
-            ].join("\n");
+            const message = buildCustomerAssignmentMessage(leadId);
+            if (!message) { showToast("Assigned venue details unavailable. Refresh before sending.", "error"); return; }
             const url = "https://wa.me/" + phone + "?text=" + encodeURIComponent(message);
             window.open(url, "_blank", "noopener,noreferrer");
         });
@@ -8236,13 +8252,8 @@ function renderAssignmentVenues() {
                 showAssignmentMessage("Customer mobile number is missing or invalid.", "error");
                 return;
             }
-            const message = [
-                "Select My Venue 😊", "", "Namaste!", "",
-                "Aapki enquiry *" + venueName + "* ke saath share ki hai.", "",
-                "Please venue ki call receive karein.", "",
-                "Agar aapko koi assistance chahiye, toh Select My Venue team se contact karein.", "",
-                "Happy Celebrations! 🎉"
-            ].join("\n");
+            const message = buildCustomerAssignmentMessage(lead?.id);
+            if (!message) { showAssignmentMessage("Assigned venue details unavailable. Refresh before sending.", "error"); return; }
             const url = "https://wa.me/" + phone + "?text=" + encodeURIComponent(message);
             window.open(url, "_blank", "noopener,noreferrer");
         });
