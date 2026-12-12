@@ -3,7 +3,7 @@
 Business-only utility notifications, no paid intermediary. This branch contains payload preparation, a staged server-only transport adapter, and mock regression fixtures, NOT an activated integration. No live caller is wired, tests use mocked fetch only, and no secret is stored here.
 
 ## Template for approval
-Name: smv_venue_assignment_v1
+Name: smv_venue_assignment_v2
 Category requested: UTILITY
 Language: en_US
 Body:
@@ -12,10 +12,10 @@ Select My Venue
 
 Hello! Your enquiry has been shared with: {{1}}.
 
-Please expect a call from the venue(s).
+View venue photos and details using the profile links above. Please expect a call from the venue(s).
 For assistance: https://selectmyvenue.com/
 ```
-Sample parameter: 1. Example Hall — 10 Example Road, Lajpat Nagar, Delhi, 110024
+Sample parameter (illustrative): 1. Example Hall — 10 Example Road, Lajpat Nagar, Delhi, 110024 | https://selectmyvenue.com/venue.html?id=00000000-0000-4000-8000-000000000001
 Template category, wording, language and approval must be verified in Meta before production. Parameter is one line; multiple venues separated by semicolons.
 
 ## Account setup prerequisites
@@ -36,3 +36,6 @@ Run: node tests/whatsapp-cloud-preparation.cjs
 
 ## Staged transport
 `submit-prepared.cjs` defaults to disabled and requires explicit configuration, valid fixed template, approved production mode or allowlisted test recipient, and a server-side token. It makes a single POST to the official Graph API only if all guards pass. Accepted is not delivered. Uncertain outcomes must be reconciled, never automatically retried. The caller still needs a durable claim, consent recheck and spend cap; this adapter does not implement those controls. No runtime deployment or scheduling is included. Both mock suites are included in `npm test`.
+
+## Public profile links
+Website repository sitemap.xml and venue.html confirm the existing /venue.html?id=UUID route. Pass authoritative public inventory IDs from the website's smv_public_venues result at dispatch time. Never derive public visibility from assignment status alone. Missing or unpublished profile blocks automatic send for manual review. No site changes required. The v2 template with inline profile links requires Meta approval and real-device clickability testing; one line per body parameter, multiple venues separated by semicolons. If over the local ceiling, manual review rather than truncation. Do not submit dummy example ID as a working live link; choose a verified public profile for Meta's approval sample.
