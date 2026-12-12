@@ -1,6 +1,6 @@
 # SMV direct WhatsApp Cloud API — staged, not enabled
 
-Business-only utility notifications, no paid intermediary. This branch is a payload preparation module and regression fixture, NOT an activated integration. No API request is made and no secret is stored here.
+Business-only utility notifications, no paid intermediary. This branch contains payload preparation, a staged server-only transport adapter, and mock regression fixtures, NOT an activated integration. No live caller is wired, tests use mocked fetch only, and no secret is stored here.
 
 ## Template for approval
 Name: smv_venue_assignment_v1
@@ -33,3 +33,6 @@ Template category, wording, language and approval must be verified in Meta befor
 The helper uses server-provided rows and consent evidence to assemble a template payload; it is not a substitute for authentication, database constraints, or outbox claims. Its event key is a candidate for durable idempotency, not an implemented uniqueness guarantee.
 
 Run: node tests/whatsapp-cloud-preparation.cjs
+
+## Staged transport
+`submit-prepared.cjs` defaults to disabled and requires explicit configuration, valid fixed template, approved production mode or allowlisted test recipient, and a server-side token. It makes a single POST to the official Graph API only if all guards pass. Accepted is not delivered. Uncertain outcomes must be reconciled, never automatically retried. The caller still needs a durable claim, consent recheck and spend cap; this adapter does not implement those controls. No runtime deployment or scheduling is included. Both mock suites are included in `npm test`.
