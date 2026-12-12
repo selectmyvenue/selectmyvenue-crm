@@ -6,7 +6,7 @@ async function submitPrepared({prepared, config={}, fetchImpl=globalThis.fetch})
   if(!prepared?.ok||!prepared.eventKey)return {status:"blocked",reason:"invalid_preparation"};
   const p=prepared.payload, template=p?.template;
   const components=template?.components, params=components?.[0]?.parameters;
-  if(p?.messaging_product!=="whatsapp"||p.recipient_type!=="individual"||p.type!=="template"||!/^91[6-9]\d{9}$/.test(p.to??"")||template?.name!=="smv_venue_assignment_v1"||template.language?.code!=="en_US"||components?.length!==1||components[0].type!=="body"||params?.length!==1||params[0].type!=="text"||typeof params[0].text!=="string"||!params[0].text.trim()||params[0].text.length>700||/[\r\n]/.test(params[0].text))return {status:"blocked",reason:"invalid_payload"};
+  if(p?.messaging_product!=="whatsapp"||p.recipient_type!=="individual"||p.type!=="template"||!/^91[6-9]\d{9}$/.test(p.to??"")||template?.name!=="smv_venue_assignment_v2"||template.language?.code!=="en_US"||components?.length!==1||components[0].type!=="body"||params?.length!==1||params[0].type!=="text"||typeof params[0].text!=="string"||!params[0].text.trim()||params[0].text.length>700||/[\r\n]/.test(params[0].text))return {status:"blocked",reason:"invalid_payload"};
   if(config.mode!=="test"&&config.mode!=="production")return {status:"blocked",reason:"invalid_mode"};
   if(config.mode==="test"&&(!Array.isArray(config.allowedTestRecipients)||!config.allowedTestRecipients.includes(p.to)))return {status:"blocked",reason:"test_recipient_not_allowed"};
   if(config.mode==="production"&&config.productionApproved!==true)return {status:"blocked",reason:"production_not_approved"};
