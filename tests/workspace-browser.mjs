@@ -3,9 +3,9 @@ import {readFile} from 'node:fs/promises';
 
 // The browser is fully offline for these scenarios. Only synthetic records are used.
 function simulate(){
- const lead={id:42,customer_name:'Example customer',status:'new',assigned_to:'agent',preferred_area:'Sector 67',location:'Gurgaon',guests:120,occasion:'Wedding',event_date:'2031-08-11',budget_per_person:1000,food_preference:'Veg'};
+ const lead={id:42,customer_name:'Example customer',mobile:'9999999999',source:'Website',created_at:'2026-12-14T02:40:00Z',updated_at:'v1',internal_notes:'Sample call',status:'new',assigned_to:'agent',preferred_area:'Sector 67',location:'Gurgaon',guests:120,occasion:'Wedding',event_date:'2031-08-11',budget_per_person:1000,food_preference:'Veg'};
  const venue={city:'Gurugram',area:'Sector 67',food_veg:true,price_min_per_person:850,capacity_min:100,capacity_max:200,venue_type:'Hotel',event_types:['Wedding'],updated_at:'v1'};
- window.saved=[];
+ window.saved=[];window.updates=[];
  const data={user:{id:'agent'},session:{user:{id:'agent'}}};
  const client={
    auth:{getSession:async()=>({data}),getUser:async()=>({data}),onAuthStateChange(){}},
@@ -13,16 +13,23 @@ function simulate(){
    channel:()=>({on(){return this;},subscribe(){return this;}}),removeChannel(){},
    from(table){
      return {select(){return this;},eq(){return this;},order(){return this;},range(){return this;},in(){return this;},neq(){return this;},limit(){return this;},gte(){return this;},not(){return this;},is(){return this;},lt(){return this;},lte(){return this;},gt(){return this;},or(){return this;},
-       single:async()=>({data:{full_name:'Agent',is_active:true,role:'agent'}}),
+       single:async()=>({data:table==='customer_enquiries'?{...lead}:{full_name:'Agent',is_active:true,role:'agent'}}),
        then(resolve){resolve({data:table==='customer_enquiries'?[lead]:[],count:1});}};
    },
    async rpc(name,args){
      if(name==='smv_is_active_staff'||name==='is_crm_staff')return {data:true};
+     if(name==='smv_employee_venue_counts')return {data:{42:2}};
+     if(name==='smv_employee_save_lead'){
+       if(args.p_expected_updated_at!==lead.updated_at)return {error:{code:'40001',message:'Conflict'}};
+       window.updates.push(args);
+       Object.assign(lead,args.p_patch,{updated_at:'v'+(window.updates.length+1)});
+       return {data:{...lead}};
+     }
      if(name!=='smv_team_assignment'){
        if(location.pathname.endsWith('/dashboard.html'))return {data:[]};
        throw Error('Unexpected request '+name);
      }
-     if(args.p_action==='status')return {data:{scope:window.access||'own',assigned:0,all:1,new:1}};
+     if(args.p_action==='status')return {data:{scope:window.access||'own',assigned:1,all:1,new:1,interested:0,'call-back':0,'follow-up':0,'not-pick':0}};
      if(args.p_action==='matches')return {data:{lead,version:'v1',venues:[{...venue,id:'a',venue_name:'Alpha <img>'},{...venue,id:'b',venue_name:'Beta'},{...venue,id:'c',venue_name:'Gamma',capacity_max:10}]}};
      if(args.p_action==='save'){window.saved.push(args.p_input);return {data:{assigned:2}};}
      throw Error('Unexpected request');
@@ -72,6 +79,47 @@ export async function testWorkspaces(browser){
        }
      }
      await page.goto('https://smv.invalid/employee/index.html');
+     await page.waitForSelector('[data-match="42"]');
+     assert.equal(await page.locator('#leadsBody td').count(),15);
+     assert.equal(await page.locator('.assign-count').innerText(),'2');
+     for(const w of (width===1365?[1080,1280,1440,1365]:[320,760,820,390])){
+       await page.setViewportSize({width:w,height:844});
+       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'overflow at '+w);
+       for(const control of ['#logout','[data-action="details"]','[data-match="42"]']){
+         const box=await page.locator(control).boundingBox();
+         assert(box&&box.x>=0&&box.x+box.width<=w+1,control+' off screen at '+w);
+       }
+       if(w>=1080)assert.equal(await page.locator('#leadsBody td:visible').count(),15);
+     }
+     const preview=(await page.screenshot({type:'jpeg',quality:55,clip:{x:0,y:0,width,height:width===1365?438:760}})).toString('base64');
+     for(const part of preview.match(/.{1,2800}/g))console.log('FIXTURE'+width+' '+part);
+     if(width===390){
+       await page.click('[data-action="expand"]');
+       assert.equal(await page.locator('#leadsBody td:visible').count(),15);
+     }
+     for(const [key,value] of Object.entries({location:'Delhi NCR',occasion:'Reception',source:'Referral',food_preference:'Both',status:'interested'})){
+       const selector='#leadsBody select[data-field="'+key+'"]';
+       await page.click(selector);
+       await page.keyboard.press('Escape');
+       assert.equal(await page.locator('dialog[open]').count(),0);
+       await page.selectOption(selector,value);
+       await page.waitForFunction(([k,v])=>window.updates.some(u=>u.p_id===42&&u.p_patch[k]===v),[key,value]);
+       assert.equal(await page.locator('dialog[open]').count(),0);
+     }
+     assert.equal(await page.evaluate(()=>window.updates.length),5);
+     await page.click('[data-comment=view]');
+     await page.waitForSelector('#commentDialog[open]');
+     await page.click('#closeComment');
+     await page.click('[data-action=details]');
+     await page.waitForSelector('#leadDialog[open]');
+     await page.click('#cancelLead');
+     if(width===390)await page.click('#toggleFilters');
+     await page.selectOption('#workQueue','mine');
+     await page.fill('#search','Sector 67');
+     await page.click('#clearFilters');
+     assert.equal(await page.inputValue('#workQueue'),'');
+     assert.equal(await page.inputValue('#search'),'');
+     console.log('PASS employee controls, versions, filters and table layout at '+width+'px');
      await page.click('[data-match="42"]');
      assert.equal(await page.locator('.desk-option').count(),2);
      assert.equal(await page.locator('.smv-desk img').count(),0);

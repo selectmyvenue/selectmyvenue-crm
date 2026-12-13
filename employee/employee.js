@@ -1,217 +1,466 @@
 'use strict';
 (async()=>{
  const {client,el,esc,date,day,toast}=SMV;
- const originalFetch=window.fetch.bind(window);
- const employeeFetch=async(input,init={})=>{const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),25000);try{return await originalFetch(input,{...init,signal:controller.signal});}finally{clearTimeout(timer);}};
- // Keep employee requests from hanging indefinitely on a stale/network connection.
  try{client.rest.headers['X-Client-Info']='smv-employee-crm';}catch(_){}
  const statuses=['new','contacted','follow-up','detail-shared','interested','qualified','site-visit','not-pick','booked','converted','closed','lost','not-interested'];
  const outcomes=['Not Connected','Connected','Not Picked','Busy','Switched Off','Wrong Number','Call Back'];
- const label=s=>s==='converted'?'Call Back':s.split('-').map(w=>w[0]?.toUpperCase()+w.slice(1)).join(' ');
+ const label=s=>s==='converted'?'Call Back':s==='follow-up'?'Follow-up':s.split('-').map(w=>w[0]?.toUpperCase()+w.slice(1)).join(' ');
  const locations=['','Delhi','Delhi NCR','Gurgaon','Noida','Greater Noida','Faridabad','Ghaziabad'];
- const events=['','Wedding','Engagement','Birthday','Corporate Event','Anniversary','Reception','Party','Other'];
+ const events=['','Wedding','Engagement','Birthday','Anniversary','Corporate Event','Reception','Roka Ceremony','Pre-Wedding','Sagai / Ring Ceremony','Mehndi / Haldi','Cocktail','Baby Shower','Party','Other'];
  const venueTypes=['','Banquet Hall','Farmhouse','Hotel','Resort','Lawn','Party Hall','Restaurant'];
- const cityOptions=['','Delhi','Delhi NCR','Gurgaon','Noida','Greater Noida','Faridabad','Ghaziabad'];
+ const sources=['','Website','WhatsApp','Phone Call','Google Search','Instagram','Facebook','Referral','Direct Enquiry','Venue Partner','Email','Advertisement','Other'];
+ const food=['','Veg','Non-Veg','Both'];
+ const choices={source:sources,occasion:events,location:locations,food_preference:food,status:statuses};
  const fields=[
   ['customer_name','Customer name','text'],['mobile','Mobile','tel'],['email','Email','email'],['source','Lead source','text'],
-  ['preferred_city','City / region',cityOptions],['preferred_area','Venue / area','text'],['location','Location',locations],['occasion','Event type',events],['venue_type_preference','Venue type',venueTypes],
-  ['event_date','Event date','date'],['guests','Guests','number'],['budget_per_person','Budget per person (₹)','number'],['rooms_required','Rooms required','number'],['food_preference','Food preference','text'],
+  ['preferred_city','City / region',locations],['preferred_area','Venue / area','text'],['location','Location',locations],['occasion','Event type',events],['venue_type_preference','Venue type',venueTypes],
+  ['event_date','Event date','date'],['guests','Guests','number'],['budget_per_person','Budget per person (₹)','number'],['rooms_required','Rooms required','number'],['food_preference','Food preference',food],
   ['parking_required','Parking required','boolean'],['outdoor_preferred','Outdoor preferred','boolean'],['indoor_preferred','Indoor preferred','boolean'],
   ['call_outcome','Call status',outcomes],['status','Lead status',statuses],['priority','Priority',['low','normal','high','urgent']],['follow_up_at','Follow-up (India time)','datetime-local'],['site_visit_at','Visit date (India time)','datetime-local'],
   ['lost_reason','Lost reason','text'],['lost_reason_other','Other lost reason','text'],['requirements','Customer requirements','textarea'],['internal_notes','Comment','textarea']
  ];
- let rows=[],page=0,total=0,selected=null,profile=null,channel=null,sequence=0,timer,reconnectTimer=null,activeQuickFilter='all';
- const indiaLocal=s=>{if(!s)return '';const d=new Date(new Date(s).getTime()+330*60000);return d.toISOString().slice(0,16);};
+ const body=el('leadsBody'), team=window.SMVTeam;
+ const pageSize=50, expanded=new Set(), pending=new Map();
+ const names=Object.fromEntries(fields.map(([key,title])=>[key,title]));
+ const headers=Array.from(document.querySelectorAll('.leads-table th'),t=>t.textContent.trim());
+ let rows=[],counts={},page=0,total=0,selected=null,commentRow=null,currentId='',profile=null,channel=null;
+ let sequence=0,session=0,timer,refreshTimer,reconnectTimer,activeQuickFilter='all',deferred=false;
+ const indiaLocal=s=>s?new Date(new Date(s).getTime()+330*60000).toISOString().slice(0,16):'';
+ const display=(key,value)=>value?(key==='status'?label(value):value):(key==='food_preference'?'Any':'—');
+ const marker=s=>String(s||'').startsWith('__SMV_STATUS_NOT_PICK__');
+ const note=r=>String(r.internal_notes||r.contact_remark||'').trim();
+ const rowFor=target=>rows.find(r=>String(r.id)===target.closest('tr')?.dataset.id);
+ const isEditing=()=>pending.size>0||body.querySelector('.emp-inline-editor')||
+     body.contains(document.activeElement)&&document.activeElement.tagName==='SELECT';
+ function options(key,list,value){
+   const current=String(value??'');
+   const values=list.includes(current)?list:[current,...list];
+   return values.map(v=>'<option value="'+esc(v)+'"'+(v===current?' selected':'')+'>'+esc(display(key,v))+'</option>').join('');
+ }
  statuses.forEach(s=>el('filterStatus').add(new Option(label(s),s)));
- el('leadFields').innerHTML=fields.map(([key,title,type])=>`<label class="${type==='textarea'||type==='boolean'?'wide':''}">${esc(title)}${Array.isArray(type)?`<select id="field_${key}">${type.map(v=>`<option value="${esc(String(v))}">${esc(label(String(v)))}</option>`).join('')}</select>`:type==='textarea'?`<textarea id="field_${key}" maxlength="10000" rows="3"></textarea>`:type==='boolean'?`<select id="field_${key}"><option value="false">No</option><option value="true">Yes</option></select>`:`<input id="field_${key}" type="${type}" ${type==='number'?'min="0" step="1"':''} ${key==='customer_name'?'required minlength="2" maxlength="120"':''}>`}</label>`).join('');
- function query(count=false){
-  let q=activeQuickFilter==='assigned'?client.rpc('smv_employee_assigned_leads',{},{count:'exact',get:true}):client.from('customer_enquiries').select('*',count?{count:'exact',head:true}:{count:'exact'});
-  if(el('filterStatus').value)q=q.eq('status',el('filterStatus').value);
-  if(activeQuickFilter==='new'||activeQuickFilter==='interested'||activeQuickFilter==='follow-up')q=q.eq('status',activeQuickFilter);
-  if(activeQuickFilter==='call-back')q=q.or('call_outcome.eq.Call Back,status.eq.converted');
-  if(activeQuickFilter==='not-pick')q=q.or('status.eq.not-pick,call_outcome.eq.Not Picked');
+ el('leadFields').innerHTML=fields.map(([key,title,type])=>`<label class="${type==='textarea'||type==='boolean'?'wide':''}">${esc(title)}${Array.isArray(type)?`<select id="field_${key}">${type.map(v=>`<option value="${esc(String(v))}">${esc(display(key,v))}</option>`).join('')}</select>`:type==='textarea'?`<textarea id="field_${key}" maxlength="10000" rows="3"></textarea>`:type==='boolean'?`<select id="field_${key}"><option value="false">No</option><option value="true">Yes</option></select>`:`<input id="field_${key}" type="${type}" ${type==='number'?'min="0" step="'+(key==='budget_per_person'?'0.01':'1')+'"':''} ${key==='customer_name'?'required minlength="2" maxlength="120"':''}>`}</label>`).join('');
 
-  const search=el('search').value.trim().replace(/[^\p{L}\p{N}\s+@.-]/gu,'');
-  if(search)q=q.or(`customer_name.ilike.%${search}%,mobile.ilike.%${search}%`);
-  if(el('createdFrom').value)q=q.gte('created_at',el('createdFrom').value+'T00:00:00+05:30');
-  if(el('createdTo').value)q=q.lte('created_at',el('createdTo').value+'T23:59:59.999999+05:30');
-  for(const [id,key] of [['visitDate','site_visit_at'],['followDate','follow_up_at']])if(el(id).value)q=q.gte(key,el(id).value+'T00:00:00+05:30').lte(key,el(id).value+'T23:59:59.999999+05:30');
-  return q;
+ function onDate(q,key,d){
+   return q.gte(key,d+'T00:00:00+05:30').lte(key,d+'T23:59:59.999999+05:30');
+ }
+ function query(){
+   const queue=el('workQueue').value;
+   let q=activeQuickFilter==='assigned'?client.rpc('smv_employee_assigned_leads',{},{count:'exact',get:true}):
+     client.from('customer_enquiries').select('*',{count:'exact'});
+   if(el('filterStatus').value)q=q.eq('status',el('filterStatus').value);
+   if(['new','interested','follow-up'].includes(activeQuickFilter))q=q.eq('status',activeQuickFilter);
+   if(activeQuickFilter==='call-back')q=q.or('call_outcome.eq.Call Back,status.eq.converted');
+   if(activeQuickFilter==='not-pick')q=q.or('status.eq.not-pick,call_outcome.eq.Not Picked');
+   if(queue==='mine')q=q.eq('assigned_to',currentId);
+   if(queue&&queue!=='mine')q=q.not('status','in','(booked,closed,lost,not-interested)');
+   if(queue==='today')q=onDate(q,'follow_up_at',day(new Date()));
+   if(queue==='overdue')q=q.lt('follow_up_at',new Date().toISOString());
+   if(queue==='unscheduled')q=q.is('follow_up_at',null);
+   if(queue==='unassigned')q=q.is('assigned_to',null);
+   if(queue==='priority')q=q.in('priority',['urgent','high']);
+   const search=el('search').value.replace(/[^\p{L}\p{M}\p{N}\s+@.-]/gu,'').trim();
+   if(search){
+     const keys=['customer_name','mobile','preferred_area','location','occasion','source','internal_notes'];
+     q=q.or(keys.map(k=>k+'.ilike.%'+search+'%').join(','));
+   }
+   const from=el('createdFrom').value,to=el('createdTo').value;
+   if(from&&to&&from>to)throw Error('Created from must be on or before Created to.');
+   if(from)q=q.gte('created_at',from+'T00:00:00+05:30');
+   if(to)q=q.lte('created_at',to+'T23:59:59.999999+05:30');
+   if(el('visitDate').value)q=onDate(q,'site_visit_at',el('visitDate').value);
+   if(el('followDate').value)q=onDate(q,'follow_up_at',el('followDate').value);
+   if(['today','overdue'].includes(queue))q=q.order('follow_up_at',{ascending:true});
+   return q.order('created_at',{ascending:false}).order('id',{ascending:false}).range(page*pageSize,(page+1)*pageSize-1);
+ }
+
+ // Show full, wrapped values while keeping native select, keyboard and touch behaviour.
+ function dropdown(r,key){
+   return '<div class="picker" data-kind="'+key+'" data-value="'+esc(r[key])+'">'+
+     '<span aria-hidden="true">'+esc(display(key,r[key]))+'</span>'+
+     '<select aria-label="'+esc(names[key])+'" data-field="'+key+'">'+options(key,choices[key],r[key])+'</select></div>';
+ }
+ function inline(r,key){
+   let value=r[key]??'';
+   if(key==='event_date')value=date(value);
+   if(key==='budget_per_person'&&value!=='')value='₹'+Number(value).toLocaleString('en-IN');
+   return '<button type="button" class="inline" data-field="'+key+'" aria-label="Edit '+esc(names[key])+'" title="Edit '+esc(names[key])+'">'+esc(value===''?'—':value)+'</button>';
+ }
+ function comments(r){
+   const button=(action,icon,title)=>'<button type="button" data-comment="'+action+'" title="'+title+'" aria-label="'+title+'">'+icon+'</button>';
+   return '<div class="comment-tools">'+(note(r)?'<b aria-label="Comment saved">Y</b>'+
+     button('view','◉','View comment')+button('edit','✎','Edit comment'):button('edit','＋','Add comment'))+'</div>';
+ }
+ function assignment(r){
+   return team?.action(r,counts[r.id])||'<span class="assign-limit">Restricted</span>';
+ }
+ function renderRow(r){
+   const id=esc(r.id),open=expanded.has(id);
+   const number=String(r.mobile||'').replace(/[^0-9]/g,'');
+   const wa=number.length===10?'91'+number:number;
+   const phone=number?'<a href="tel:'+esc(String(r.mobile).replace(/[^\d+]/g,''))+'">'+esc(r.mobile)+'</a>'+
+     (wa.length>=10&&wa.length<=15?'<a class="phone-only wa" href="https://wa.me/'+wa+'" target="_blank" rel="noopener noreferrer">WhatsApp</a>':''):'—';
+   const cells=[
+     '<strong class="lead-name">'+esc(r.customer_name||'Unknown customer')+'</strong>'+
+       '<button type="button" class="phone-only expand" data-action="expand" aria-expanded="'+open+'">'+(open?'Less':'More')+'</button>',
+     phone,esc(date(r.created_at,true)),inline(r,'preferred_area'),dropdown(r,'source'),dropdown(r,'occasion'),
+     inline(r,'event_date'),inline(r,'guests'),inline(r,'budget_per_person'),dropdown(r,'food_preference'),
+     dropdown(r,'location'),dropdown(r,'status'),comments(r),
+     '<button type="button" class="details" data-action="details">Details</button>',assignment(r)
+   ];
+   return '<tr data-id="'+id+'" class="'+(open?'expanded':'')+'">'+
+     cells.map((html,i)=>'<td data-label="'+esc(headers[i])+'">'+html+'</td>').join('')+'</tr>';
+ }
+ function showQuickFilter(){
+   document.querySelectorAll('#employeeFilterCards [data-quick-filter]').forEach(card=>{
+     const active=card.dataset.quickFilter===activeQuickFilter;
+     card.classList.toggle('active',active);
+     card.setAttribute('aria-pressed',String(active));
+   });
+ }
+ async function stats(){
+   const actor=currentId;
+   const result=await team?.refresh(actor);
+   if(!actor||actor!==currentId)return;
+   if((!result||result.scope==='none')&&activeQuickFilter==='assigned')activeQuickFilter='all';
+   const ids={all:'totalCount',new:'newCount',interested:'interestedCount','call-back':'callBackCount','follow-up':'followUpCount','not-pick':'notPickCount',assigned:'assignedCount'};
+   for(const [key,id] of Object.entries(ids))el(id).textContent=result?.[key]??'—';
+   showQuickFilter();
+   // A permission change must apply even while a different cell is being edited.
+   for(const tr of body.querySelectorAll('tr[data-id]')){
+     const row=rowFor(tr);
+     if(row&&!tr.lastElementChild.querySelector('button:disabled'))tr.lastElementChild.innerHTML=assignment(row);
+   }
+ }
+ function empty(text){
+   body.innerHTML='<tr><td colspan="15" class="empty">'+esc(text)+'</td></tr>';
  }
  async function load(){
-  const seq=++sequence;
-  el('refresh').disabled=true;
-  try {
-   const leadQuery=query();
-   const {data,error,count}=await leadQuery.order('created_at',{ascending:false}).order('id',{ascending:false}).range(page*20,page*20+19);
-   if(seq!==sequence)return;if(error)throw error;rows=data||[];total=count||0;
-   if(page>0 && page*20>=total){page=Math.max(0,Math.ceil(total/20)-1);return load();}
-   el('resultCount').textContent=`${total.toLocaleString('en-IN')} matching leads`;
-   const options=(list,value,labels=true)=>{const vals=[...list];if(value&&!vals.includes(value))vals.unshift(value);return vals.map(v=>`<option value="${esc(v)}" ${String(v)===String(value)?'selected':''}>${esc(labels?label(v):v)}</option>`).join('');};
-   const inlineText=(r,field,value,placeholder='—')=>`<button type="button" class="emp-inline-cell text-button" data-inline-edit="1" data-lead="${r.id}" data-field="${field}"><span class="inline-display">${esc(value??'')||esc(placeholder)}</span></button>`;
-   const inlineSelect=(r,field,value,list)=>`<select class="emp-inline-select" data-inline-edit="1" data-lead="${r.id}" data-field="${field}" aria-label="${esc(field)}">${options(list,value,false)}</select>`;
-   el('leadsBody').innerHTML=rows.length?rows.map(r=>`<tr>
-<td><button class="lead-name" data-lead="${r.id}">${esc(r.customer_name)}</button>${window.SMVTeam?.action(r)||''}</td>
-<td><a href="tel:${esc(String(r.mobile||'').replace(/[^+0-9]/g,''))}">${esc(r.mobile||'—')}</a></td>
-<td>${date(r.created_at,true)}</td>
-<td>${inlineText(r,'preferred_area',r.preferred_area)}</td>
-<td>${esc(r.source||'—')}</td>
-<td>${inlineSelect(r,'occasion',r.occasion,events)}</td>
-<td><button type="button" class="emp-inline-cell text-button" data-inline-edit="1" data-lead="${r.id}" data-field="event_date"><span class="inline-display">${date(r.event_date)||'—'}</span></button></td>
-<td><button type="button" class="emp-inline-cell text-button" data-inline-edit="1" data-lead="${r.id}" data-field="guests"><span class="inline-display">${esc(r.guests??'—')}</span></button></td>
-<td>${inlineSelect(r,'location',r.location,locations)}</td>
-<td><select class="quick-edit status-quick" data-id="${r.id}" data-field="status">${options(statuses,r.status)}</select></td>
-<td><button class="text-button" data-lead="${r.id}">${r.internal_notes?'View / add':'+ Add'}</button></td>
-</tr>`).join(''):'<tr><td colspan="11" class="empty">No leads match these filters.</td></tr>';
-   el('pageInfo').textContent=total?`Showing ${page*20+1}–${Math.min(page*20+20,total)} of ${total}`:'No results';el('previous').disabled=page===0;el('next').disabled=(page+1)*20>=total;
-  }catch(e){console.error('[Employee CRM] enquiry load failed',e);toast(e.message||'Unable to load leads');el('resultCount').textContent='Unable to load enquiries';el('leadsBody').innerHTML='<tr><td colspan="11" class="empty">Unable to load leads. Please refresh.</td></tr>';}
-  finally{if(seq===sequence)el('refresh').disabled=false;}
+   if(!profile)return;
+   if(isEditing()){deferred=true;return;}
+   deferred=false;
+   const seq=++sequence;
+   el('refresh').disabled=true;
+   try{
+     const {data,error,count}=await query();
+     if(seq!==sequence)return;
+     if(error)throw error;
+     const next=data||[],size=count??next.length;
+     if(page>0&&page*pageSize>=size){page=Math.max(0,Math.ceil(size/pageSize)-1);return load();}
+     let badges={};
+     try{badges=await team?.counts(next)||{};}catch{toast('Venue counts unavailable. Refresh to retry.');}
+     if(seq!==sequence)return;
+     if(isEditing()){deferred=true;return;}
+     counts=badges;rows=next;total=size;
+     el('resultCount').textContent=total.toLocaleString('en-IN')+' '+(total===1?'enquiry':'enquiries');
+     if(rows.length)body.innerHTML=rows.map(renderRow).join('');
+     else empty('No enquiries match. Clear the filters to see all enquiries.');
+     el('pageInfo').textContent=total?'Showing '+(page*pageSize+1)+'–'+Math.min((page+1)*pageSize,total)+' of '+total:'No results';
+     el('previous').disabled=page===0;
+     el('next').disabled=(page+1)*pageSize>=total;
+   }catch(e){
+     if(seq!==sequence)return;
+     if(isEditing()){deferred=true;return;}
+     rows=[];empty(e.message||'Unable to load enquiries. Refresh to retry.');
+     el('resultCount').textContent='Unable to load enquiries';
+     el('pageInfo').textContent='';
+     el('previous').disabled=el('next').disabled=true;
+   }finally{if(seq===sequence)el('refresh').disabled=false;}
  }
- let currentId='';
- el('leadsBody').addEventListener('click',e=>{
-   const b=e.target.closest('[data-match]');if(!b||b.disabled)return;
-   b.disabled=true;
-   window.SMVTeam.open(b.dataset.match,async()=>{await stats();await load();}).finally(()=>b.disabled=false);
+ async function refresh(){
+   if(!profile)return;
+   await stats();
+   await load();
+ }
+ function schedule(){
+   clearTimeout(refreshTimer);
+   refreshTimer=setTimeout(()=>{if(profile&&!document.hidden)refresh();},380);
+ }
+ body.addEventListener('focusout',()=>{if(deferred)schedule();});
+
+ // Use the version that was displayed, never a fresh timestamp for an old edit.
+ async function save(row,patch,comment='',logCall=false){
+   if(patch.status&&marker(row.lost_reason_other))patch.lost_reason_other=null;
+   const {data,error}=await client.rpc('smv_employee_save_lead',{
+     p_id:row.id,p_expected_updated_at:row.updated_at,p_patch:patch,p_comment:comment,p_log_call:logCall
+   });
+   if(error)throw error;
+   const saved=Array.isArray(data)?data[0]:data;
+   if(!saved||String(saved.id)!==String(row.id))throw Error('Save not confirmed. Refresh before retrying.');
+   return saved;
+ }
+ function paint(select){
+   const picker=select.parentElement;
+   picker.dataset.value=select.value;
+   picker.firstElementChild.textContent=display(select.dataset.field,select.value);
+ }
+ function saveCell(row,control,value){
+   const key=control.dataset.field,tr=control.closest('tr'),actor=currentId;
+   const select=control.tagName==='SELECT';
+   if(select)paint(control);
+   const prior=pending.get(row.id);
+   const task=(async()=>{
+     if(prior)await prior;
+     if(actor!==currentId||!profile||!tr.isConnected)return;
+     try{
+       if(String(value??'')!==String(row[key]??'')){
+         tr.setAttribute('aria-busy','true');
+         const updated=await save(row,{[key]:value});
+         if(actor!==currentId||!tr.isConnected)return;
+         Object.assign(row,updated);
+         tr.lastElementChild.innerHTML=assignment(row);
+         toast(names[key]+' saved');
+         deferred=true;
+       }
+     }catch(error){
+       if(actor===currentId){
+         toast(error.code==='40001'?'Another user changed this enquiry. Refresh and review it before retrying.':error.message||'Change not saved. Refresh and retry.');
+         deferred=true;
+       }
+     }finally{
+       tr.removeAttribute('aria-busy');
+       if(select){
+         control.value=row[key]??'';
+         paint(control);
+       }else if(control.isConnected)control.outerHTML=inline(row,key);
+     }
+   })();
+   pending.set(row.id,task);
+   task.finally(()=>{
+     if(pending.get(row.id)===task)pending.delete(row.id);
+     if(deferred)schedule();
+   });
+ }
+ function editCell(button,row){
+   const key=button.dataset.field,input=document.createElement('input');
+   input.className='emp-inline-editor';
+   input.type=key==='event_date'?'date':key==='preferred_area'?'text':'number';
+   input.dataset.field=key;
+   input.setAttribute('aria-label',names[key]);
+   if(input.type==='number'){input.min='0';input.step=key==='guests'?'1':'0.01';}
+   input.value=row[key]??'';
+   let finished=false;
+   function finish(commit){
+     if(finished)return;
+     finished=true;
+     if(!commit||!input.validity.valid){
+       if(commit)toast('Enter a valid '+names[key].toLowerCase()+'.');
+       input.replaceWith(button);
+       if(deferred)schedule();
+       return;
+     }
+     const raw=input.value.trim();
+     const value=raw===''?null:input.type==='number'?Number(raw):raw;
+     input.readOnly=true;
+     saveCell(row,input,value);
+   }
+   input.onkeydown=e=>{
+     if(e.isComposing)return;
+     if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();finish(e.key==='Enter');}
+   };
+   input.onblur=()=>finish(true);
+   button.replaceWith(input);
+   input.focus();
+   if(input.type!=='date')input.select();
+   else try{input.showPicker?.();}catch{}
+ }
+ body.addEventListener('change',event=>{
+   const control=event.target.closest('select[data-field]');
+   if(!control||!Object.hasOwn(choices,control.dataset.field))return;
+   const row=rowFor(control);
+   if(row)saveCell(row,control,control.value||(control.dataset.field==='food_preference'?null:''));
  });
- async function stats(){
-  const counts=await window.SMVTeam?.refresh(currentId);
-  if(!counts)return;
-  if(counts.scope==='none'&&activeQuickFilter==='assigned')activeQuickFilter='all';
-  const ids={all:'totalCount',new:'newCount',interested:'interestedCount','call-back':'callBackCount','follow-up':'followUpCount','not-pick':'notPickCount',assigned:'assignedCount'};
-  Object.entries(ids).forEach(([key,id])=>el(id).textContent=counts[key]);
-  document.querySelectorAll('#employeeFilterCards [data-quick-filter]').forEach(c=>c.classList.toggle('active',c.dataset.quickFilter===activeQuickFilter));
+ // Only buttons dispatch actions. Neither the row nor select/options open a customer.
+ body.addEventListener('click',async event=>{
+   const button=event.target.closest('button');
+   if(!button||button.disabled)return;
+   const row=rowFor(button);
+   if(!row)return;
+   const {action,field,comment,match}=button.dataset;
+   if(action==='expand'){
+     const open=button.closest('tr').classList.toggle('expanded');
+     if(open)expanded.add(String(row.id));else expanded.delete(String(row.id));
+     button.textContent=open?'Less':'More';
+     button.setAttribute('aria-expanded',String(open));
+     return;
+   }
+   if(field){editCell(button,row);return;}
+   button.disabled=true;
+   try{
+     if(pending.has(row.id))await pending.get(row.id);
+     if(!profile||!button.isConnected)return;
+     if(match)await team.open(match,refresh);
+     else if(comment)openComment(row,comment);
+     else if(action==='details')await openLead(row.id);
+   }catch(e){toast(e.message||'Could not open the enquiry.');}
+   finally{button.disabled=false;}
+ });
+
+ function openComment(row,mode){
+   commentRow={...row};
+   el('commentTitle').textContent=row.customer_name;
+   el('commentText').value=row.internal_notes||row.contact_remark||'';
+   el('commentText').readOnly=mode==='view';
+   el('saveComment').disabled=false;
+   el('saveComment').textContent=mode==='view'?'Edit comment':'Save comment';
+   el('commentMessage').textContent='';
+   el('commentDialog').showModal();
+   if(mode==='edit')el('commentText').focus();
  }
+ el('closeComment').onclick=()=>el('commentDialog').close();
+ el('commentDialog').onclose=()=>{commentRow=null;};
+ el('commentForm').onsubmit=async e=>{
+   e.preventDefault();
+   const row=commentRow,input=el('commentText'),button=el('saveComment');
+   if(!row||button.disabled)return;
+   if(input.readOnly){
+     input.readOnly=false;input.focus();button.textContent='Save comment';return;
+   }
+   const text=input.value.trim();
+   if(text===note(row)){el('commentDialog').close();return;}
+   if(!text&&row.contact_remark){
+     el('commentMessage').textContent='A previous call remark is on file. Enter a replacement comment.';return;
+   }
+   button.disabled=true;
+   try{
+     await save(row,{internal_notes:text||null});
+     if(commentRow===row){el('commentDialog').close();toast('Comment saved');}
+     await load();
+   }catch(err){if(commentRow===row)el('commentMessage').textContent=err.message||'Unable to save comment.';}
+   finally{button.disabled=false;}
+ };
  async function openLead(id){
-  const {data,error}=await client.from('customer_enquiries').select('*').eq('id',id).single();if(error){toast(error.message);return;}
-  selected=data;el('latestComment').textContent=data.internal_notes?'Latest comment: '+data.internal_notes:'';el('leadTitle').textContent=data.customer_name;el('saveMessage').textContent='';el('conflictNotice').hidden=true;el('saveLead').disabled=false;el('newComment').value='';el('logCall').checked=false;
+  const actor=currentId;
+  const {data,error}=await client.from('customer_enquiries').select('*').eq('id',id).single();if(!actor||actor!==currentId||el('leadDialog').open)return;if(error||!data){toast(error?.message||'Enquiry unavailable.');return;}
+  selected=data;el('leadDialog').querySelector('details').open=false;el('latestComment').textContent=data.internal_notes?'Latest comment: '+data.internal_notes:'';el('leadTitle').textContent=data.customer_name;el('saveMessage').textContent='';el('conflictNotice').hidden=true;el('saveLead').disabled=false;el('newComment').value='';el('logCall').checked=false;
   for(const [key,,type] of fields){
    const control=el('field_'+key);let value=type==='datetime-local'?indiaLocal(data[key]):data[key]??'';
+   if(key==='lost_reason_other'&&marker(value))value='';
    if(type==='boolean') value=String(Boolean(data[key]));
-   // Preserve existing values even when a lead contains a legacy option.
-   if(Array.isArray(type)&&value&&!Array.from(control.options).some(o=>o.value===String(value)))control.add(new Option(String(value),String(value),true,true));
+   if(Array.isArray(type))control.innerHTML=options(key,type,value);
    control.value=String(value);
   }
-  el('history').textContent='Loading…';el('leadDialog').showModal();
+  el('history').textContent='Loading…';el('leadDialog').showModal();el('leadDialog').scrollTop=0;
   const {data:history,error:historyError}=await client.from('crm_activity_log').select('description,created_at,old_value,new_value').eq('lead_id',id).order('created_at',{ascending:false}).limit(30);
   if(String(selected?.id)!==String(id))return;
   el('history').innerHTML=historyError?'Unable to load activity.':history?.length?history.map(h=>`<div class="history-item"><small>${date(h.created_at,true)}</small>${esc(h.description)}${h.new_value?`<details><summary>Changed fields</summary><pre>${esc(h.new_value)}</pre></details>`:''}</div>`).join(''):'No activity recorded by you yet.';
  }
- async function saveEmployeeInline(id,field,value){
-  let row=rows.find(r=>String(r.id)===String(id));
-  if(!row)return false;
-  let parsed=value;
-  if(field==='guests') parsed=value===''?null:Number(value);
-  if(field==='event_date') parsed=value||null;
-  const previous=row[field]??null;
-  if(String(previous??'')===String(parsed??''))return true;
-  const {data:fresh,error:freshError}=await client.from('customer_enquiries').select('*').eq('id',row.id).single();
-  if(freshError||!fresh){toast(freshError?.message||'Unable to load latest lead');return false;}
-  row=fresh;
-  const {data:saved,error}=await client.rpc('smv_employee_save_lead',{p_id:row.id,p_expected_updated_at:row.updated_at,p_patch:{[field]:parsed},p_comment:'',p_log_call:false});
-  if(error){toast(error.message||'Unable to save change');return false;}
-  if(saved){const idx=rows.findIndex(r=>String(r.id)===String(id));if(idx>=0)rows[idx]=saved;}
-  toast(label(field.replace(/_/g,' '))+' updated'); await Promise.all([load(),stats()]);
-  return true;
- }
- function startEmployeeInlineEdit(button){
-  const id=button.dataset.lead,field=button.dataset.field,row=rows.find(r=>String(r.id)===String(id)); if(!row)return;
-  const display=button.querySelector('.inline-display'); if(!display||button.classList.contains('editing'))return;
-  button.classList.add('editing');
-  let input;
-  if(button.dataset.editor==='select'){
-    input=document.createElement('select'); input.className='emp-inline-editor';
-    const list=field==='occasion'?events:locations;
-    input.innerHTML=options(list,row[field]);
-  } else {
-    input=document.createElement('input'); input.className='emp-inline-editor'; input.type=field==='event_date'?'date':field==='guests'?'number':'text'; input.value=field==='event_date'?(row.event_date||''):String(row[field]??''); if(field==='guests'){input.min='0';input.step='1';}
-  }
-  display.replaceWith(input);
-  input.focus();
-  if(input.tagName==='SELECT'){
-    input.style.display='block';
-    input.style.width='100%';
-    input.style.minHeight='34px';
-    input.style.cursor='pointer';
-    try{ input.showPicker?.(); }catch(_){}
-  }else{
-    input.select?.();
-  }
-  let done=false; const finish=async(save)=>{if(done)return;done=true;const v=input.value;
-    if(save){const ok=await saveEmployeeInline(id,field,v);if(!ok){input.replaceWith(display);button.classList.remove('editing');}}
-    else{input.replaceWith(display);button.classList.remove('editing');}
-  };
-    if(input.tagName==='SELECT') input.addEventListener('change',()=>finish(true));
-  input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();finish(true)}else if(e.key==='Escape'){e.preventDefault();finish(false)}});
-  input.addEventListener('blur',()=>finish(true));
- }
- el('leadsBody').onclick=e=>{const inline=e.target.closest('[data-inline-edit]');if(inline&&inline.tagName!=='SELECT'){startEmployeeInlineEdit(inline);return;}const b=e.target.closest('[data-lead]');if(b)openLead(b.dataset.lead);};
- el('leadsBody').onchange=async e=>{
-  const inline=e.target.closest('[data-inline-edit].emp-inline-select');
-  if(inline){await saveEmployeeInline(inline.dataset.id,inline.dataset.field,inline.value);return;}
-  const control=e.target.closest('.quick-edit');if(!control)return;
-  const row=rows.find(r=>String(r.id)===String(control.dataset.id));if(!row){toast('Lead changed. Refresh and try again.');return;}
-  const field=control.dataset.field,value=control.value,previous=row[field]??'';
-  if(String(previous)===String(value))return;
-  control.disabled=true;
-  const patch={[field]:(field==='parking_required'||field==='outdoor_preferred'||field==='indoor_preferred')?value==='true':value};
-  if(field==='status'&&String(row.lost_reason_other||'').startsWith('__SMV_STATUS_NOT_PICK__'))patch.lost_reason_other=null;
-  const ok=await saveEmployeeInline(row.id,field,field==='status'?value:value);
-  if(!ok){control.value=previous;control.disabled=false;return;}
-  control.disabled=false;
- };
  el('leadForm').onsubmit=async e=>{
-  e.preventDefault();if(!selected)return;el('saveLead').disabled=true;el('saveMessage').textContent='Saving…';
+  e.preventDefault();if(!selected||el('saveLead').disabled)return;el('saveLead').disabled=true;el('saveMessage').textContent='Saving…';
   const patch={};
   for(const [key,,type] of fields){
    const value=el('field_'+key).value;
    const parsed=type==='number'?(value===''?null:Number(value)):type==='datetime-local'?(value?new Date(value+':00+05:30').toISOString():null):type==='boolean'?(value==='true'):(value||(['location','occasion','source'].includes(key)?'':null));
-   const original=selected[key]??null;
+   const original=key==='lost_reason_other'&&marker(selected[key])?'':selected[key]??null;
    if(type==='datetime-local'?indiaLocal(original)!==value:type==='boolean'?Boolean(original)!==parsed:String(original??'')!==String(parsed??''))patch[key]=parsed;
   }
-  // Clear the legacy Not Pick marker when an explicit status is selected.
-  if(patch.status && String(selected.lost_reason_other||'').startsWith('__SMV_STATUS_NOT_PICK__'))patch.lost_reason_other=null;
-  const {error}=await client.rpc('smv_employee_save_lead',{p_id:selected.id,p_expected_updated_at:selected.updated_at,p_patch:patch,p_comment:el('newComment').value,p_log_call:el('logCall').checked});
-  if(error){el('saveMessage').textContent=error.message;el('saveLead').disabled=false;return;}
-  el('leadDialog').close();selected=null;toast('Lead saved. Master CRM receives this update automatically.');await Promise.all([load(),stats()]);
+  const row=selected,comment=el('newComment').value.trim(),logCall=el('logCall').checked;
+  try{
+    if(comment&&Object.hasOwn(patch,'internal_notes'))throw Error('Update either the current comment or the new call comment in one save.');
+    if(Object.keys(patch).length||comment||logCall){
+      await save(row,patch,comment,logCall);
+      if(selected===row)toast('Enquiry saved');
+    }
+    if(selected===row){el('leadDialog').close();selected=null;}
+    await refresh();
+  }catch(err){
+    if(selected!==row)return;
+    el('saveMessage').textContent=err.message||'Unable to save.';
+    el('conflictNotice').hidden=err.code!=='40001';
+    el('saveLead').disabled=false;
+  }
  };
  const close=()=>{el('leadDialog').close();selected=null;};el('closeLead').onclick=close;el('cancelLead').onclick=close;el('leadDialog').addEventListener('close',()=>selected=null);
- el('filters').onsubmit=e=>e.preventDefault();el('filters').oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>{page=0;load();},300);};
- document.querySelectorAll('#employeeFilterCards [data-quick-filter]').forEach(card=>card.addEventListener('click',()=>{activeQuickFilter=card.dataset.quickFilter;page=0;el('filterStatus').value='';load();stats();}));
- el('clearFilters').onclick=()=>{el('filters').reset();activeQuickFilter='all';page=0;load();stats();};el('previous').onclick=()=>{page--;load();};el('next').onclick=()=>{page++;load();};el('refresh').onclick=async()=>{await stats();await load();};
- function resetView(){window.SMVTeam?.reset();currentId='';++sequence;profile=null;rows=[];selected=null;el('workspace').hidden=true;el('accountActions').hidden=true;el('loginPanel').hidden=false;el('leadsBody').replaceChildren();el('history').replaceChildren();document.querySelectorAll('dialog[open]').forEach(d=>d.close());clearTimeout(reconnectTimer);reconnectTimer=null;if(channel){client.removeChannel(channel);channel=null;}}
+
+ el('toggleFilters').onclick=()=>{
+   const visible=el('filters').classList.toggle('expanded');
+   el('toggleFilters').setAttribute('aria-expanded',String(visible));
+   el('toggleFilters').textContent=visible?'Hide filters':'Filters';
+ };
+ function filter(){
+   clearTimeout(timer);page=0;expanded.clear();showQuickFilter();load();
+ }
+ el('filters').onsubmit=e=>{e.preventDefault();filter();};
+ el('filters').oninput=e=>{
+   if(e.target.id==='filterStatus')activeQuickFilter='all';
+   clearTimeout(timer);timer=setTimeout(filter,e.target.id==='search'?280:0);
+ };
+ document.querySelectorAll('#employeeFilterCards [data-quick-filter]').forEach(card=>{
+   card.onclick=()=>{activeQuickFilter=card.dataset.quickFilter;el('filterStatus').value='';filter();};
+ });
+ el('clearFilters').onclick=()=>{el('filters').reset();activeQuickFilter='all';filter();};
+ function turn(delta){page+=delta;expanded.clear();document.querySelector('.table-wrap').scrollTop=0;load();}
+ el('previous').onclick=()=>turn(-1);
+ el('next').onclick=()=>turn(1);
+ el('refresh').onclick=refresh;
+
+ function resetView(){
+   ++session;++sequence;
+   team?.reset();currentId='';profile=null;rows=[];counts={};selected=null;commentRow=null;
+   page=0;activeQuickFilter='all';deferred=false;expanded.clear();pending.clear();
+   el('workspace').hidden=el('accountActions').hidden=true;
+   el('loginPanel').hidden=false;
+   document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+   body.replaceChildren();el('history').replaceChildren();
+   el('leadForm').reset();el('commentForm').reset();el('passwordForm').reset();el('filters').reset();
+   ['leadTitle','commentTitle','latestComment','message','welcome','loginMessage'].forEach(id=>el(id).textContent='');
+   clearTimeout(timer);clearTimeout(refreshTimer);clearTimeout(reconnectTimer);
+   if(channel){const old=channel;channel=null;client.removeChannel(old);}
+ }
  async function start(){
-  const {data:{user},error}=await client.auth.getUser();if(error||!user){resetView();return;}
-  const {data,error:pError}=await client.from('staff_profiles').select('full_name,role,is_active').eq('user_id',user.id).single();
-  if(pError||!data?.is_active||!['agent','admin'].includes(data.role)){resetView();await client.auth.signOut();el('loginMessage').textContent='Employee access is inactive or unavailable. Contact your administrator.';return;}
-  currentId=user.id;profile=data;await stats();if(!profile||currentId!==user.id)return;el('welcome').textContent=`Welcome, ${data.full_name}`;el('loginPanel').hidden=true;el('workspace').hidden=false;el('accountActions').hidden=false;el('loginPassword').value='';
-  if(channel)client.removeChannel(channel);
-  await client.realtime.setAuth((await client.auth.getSession()).data.session?.access_token);
-  channel=client.channel('employee-leads').on('postgres_changes',{event:'*',schema:'public',table:'customer_enquiries'},payload=>{
-   if(selected && String(payload.new?.id||payload.old?.id)===String(selected.id)){el('conflictNotice').hidden=false;}
-   clearTimeout(timer);timer=setTimeout(()=>Promise.all([load(),stats()]),350);
-  }).subscribe(status=>{
-   if(status==='SUBSCRIBED'){
-    clearTimeout(reconnectTimer);reconnectTimer=null;
-    el('syncState').textContent='● Live updates';
-    load();stats();
-    return;
+   const turn=++session;
+   const {data:{user},error}=await client.auth.getUser();
+   if(turn!==session)return;
+   if(error||!user){resetView();return;}
+   const {data,error:pError}=await client.from('staff_profiles').select('full_name,role,is_active').eq('user_id',user.id).single();
+   if(turn!==session)return;
+   if(pError||!data?.is_active||!['agent','admin'].includes(data.role)){
+     resetView();await client.auth.signOut();el('loginMessage').textContent='Employee access is inactive or unavailable. Contact your administrator.';return;
    }
-   if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)){
-    el('syncState').textContent='Periodic refresh active';
-    clearTimeout(reconnectTimer);
-    reconnectTimer=setTimeout(()=>{if(profile&&!document.hidden)start();},5000);
-    return;
-   }
-   el('syncState').textContent='Connecting…';
-  });
-  await load();
+   currentId=user.id;profile=data;
+   await stats();if(turn!==session)return;
+   el('welcome').textContent=data.full_name||'Select My Venue';
+   el('loginPanel').hidden=true;el('workspace').hidden=false;el('accountActions').hidden=false;
+   el('loginPassword').value='';
+   if(channel)client.removeChannel(channel);
+   await client.realtime.setAuth((await client.auth.getSession()).data.session?.access_token);
+   if(turn!==session)return;
+   channel=client.channel('employee-leads').on('postgres_changes',{event:'*',schema:'public',table:'customer_enquiries'},payload=>{
+     if(turn!==session)return;
+     const id=String(payload.new?.id||payload.old?.id);
+     if(selected&&String(selected.id)===id)el('conflictNotice').hidden=false;
+     if(commentRow&&String(commentRow.id)===id)el('commentMessage').textContent='Enquiry changed. Reopen before saving.';
+     schedule();
+   }).subscribe(status=>{
+     if(turn!==session)return;
+     clearTimeout(reconnectTimer);
+     if(status==='SUBSCRIBED'){el('syncState').textContent='● Live updates';schedule();}
+     else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)){
+       el('syncState').textContent='Periodic refresh active';
+       reconnectTimer=setTimeout(()=>{if(profile&&!document.hidden&&navigator.onLine)start();},10000);
+     }else el('syncState').textContent='Connecting…';
+   });
+   await load();
  }
  el('loginForm').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;el('loginMessage').textContent='Signing in…';try{const {error}=await client.auth.signInWithPassword({email:el('loginEmail').value.trim(),password:el('loginPassword').value});if(error)throw error;await start();}catch(e){el('loginMessage').textContent=e.message;}finally{b.disabled=false;}};
  el('logout').onclick=async()=>{await client.auth.signOut();resetView();};
  el('passwordButton').onclick=()=>{el('passwordForm').reset();el('passwordMessage').textContent='';el('passwordDialog').showModal();};el('closePassword').onclick=()=>el('passwordDialog').close();
  el('passwordForm').onsubmit=async e=>{e.preventDefault();if(el('newPassword').value!==el('confirmPassword').value){el('passwordMessage').textContent='Passwords do not match';return;}const b=e.target.querySelector('[type=submit]');b.disabled=true;const {error}=await client.auth.updateUser({password:el('newPassword').value});b.disabled=false;if(error)el('passwordMessage').textContent=error.message;else{el('passwordDialog').close();e.target.reset();toast('Password updated');}};
  client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')resetView();});
- // Recheck active access and refresh after reconnect, even if websocket delivery stops.
- setInterval(async()=>{if(profile && !document.hidden){const {data}=await client.rpc('is_crm_staff');if(data!==true){resetView();await client.auth.signOut();el('loginMessage').textContent='Access ended. Contact your administrator.';}else{await stats();await load();}}},30000);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&profile)start();});await start();
+
+ async function checkAccess(){
+   if(!profile||document.hidden)return;
+   const turn=session;
+   try{
+     const {data,error}=await client.rpc('is_crm_staff');
+     if(turn!==session)return;
+     if(error)throw error;
+     if(data!==true){resetView();await client.auth.signOut();el('loginMessage').textContent='Access ended. Contact your administrator.';return;}
+     await refresh();
+   }catch{if(turn===session)el('syncState').textContent='Reconnect to refresh';}
+ }
+ setInterval(checkAccess,30000);
+ document.addEventListener('visibilitychange',checkAccess);
+ window.addEventListener('online',checkAccess);
+ window.addEventListener('offline',()=>{el('syncState').textContent='Offline';});
+ await start();
 })();

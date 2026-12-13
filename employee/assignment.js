@@ -31,10 +31,20 @@
  function allowed(row){
    return userId&&status&&(status.scope==='all'||(status.scope==='own'&&row.assigned_to===userId));
  }
- function action(row){
-   if(!allowed(row))return '';
-   if(['closed','lost','booked','not-interested'].includes(row.status)||row.call_outcome==='Wrong Number'||(row.event_date&&row.event_date<day(new Date())))return '';
-   return '<br><button class="smv-match-open" type="button" data-match="'+esc(row.id)+'">Assign venues</button>';
+ function action(row,count=0){
+   if(!allowed(row))return '<span class="assign-limit" title="Venue assignment is unavailable for this enquiry">Restricted</span>';
+   const badge=count>0?'<span class="assign-count" title="Venues assigned">'+Number(count)+'</span>':'';
+   const reason=['closed','lost','booked','not-interested'].includes(row.status)?'Closed enquiry':
+     row.call_outcome==='Wrong Number'?'Wrong number':row.event_date&&row.event_date<day(new Date())?'Past event':'';
+   if(reason)return '<span class="assign-limit">'+reason+' '+badge+'</span>';
+   return '<button class="smv-match-open" type="button" data-match="'+esc(row.id)+'" title="Open Smart Venue Matches"><span>+ Assign</span>'+badge+'</button>';
+ }
+ async function counts(rows){
+   const ids=rows.filter(allowed).map(row=>row.id);
+   if(!ids.length)return {};
+   const {data,error}=await client.rpc('smv_employee_venue_counts',{p_ids:ids});
+   if(error)throw error;
+   return data||{};
  }
  async function open(id,onSaved){
    if(opening||dialog?.open)return;
@@ -111,5 +121,5 @@
      document.body.append(d);draw();d.showModal();
    }catch(e){toast(e.message);}finally{opening=false;}
  }
- window.SMVTeam=Object.freeze({refresh,reset,action,open});
+ window.SMVTeam=Object.freeze({refresh,reset,action,open,counts});
 })();
