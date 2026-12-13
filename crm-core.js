@@ -4976,7 +4976,7 @@ function setupVenueManagement() {
     });
 
     status?.addEventListener("change", event => {
-        venueStatusFilter = event.target.value; 
+        venueStatusFilter = event.target.value;
         renderVenues();
     });
 
@@ -8101,7 +8101,7 @@ async function openVenueAssignmentModal(enquiryId) {
     }
 
     assignmentCurrentLead = lead;
-    window.smvCustomerWA?.open(lead, getSupabaseClient());
+    window.smvCustomerWA?.open?.(lead, getSupabaseClient());
     assignmentSearch = "";
 
     const search = document.getElementById("assignmentVenueSearch");
@@ -8459,7 +8459,10 @@ async function saveVenueAssignments(options = {}) {
     }
 
     try {
-        const waContext = window.smvCustomerWA?.capture(leadToAssign, selected);
+        const waContext = window.smvCustomerWA?.capture?.(leadToAssign, selected);
+        if(!waContext && document.getElementById('smvWAConsent')?.checked){
+            throw new Error("WhatsApp has not loaded. Reopen the enquiry before assigning with WhatsApp.");
+        }
         const { data: userData } = await client.auth.getUser();
         const assignedBy = userData?.user?.id || null;
         const note = safeValue(
