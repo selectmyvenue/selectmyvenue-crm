@@ -1053,7 +1053,7 @@
   installCompactHeaderButtons();
   installAssignmentFullscreenPolish();
 
-  loadScript("crm-core.js?v=20261213-customer-wa-auto-1", function () {
+  loadScript("crm-core.js?v=20261214-desk", function () {
     installInternalCommentOnlyBehavior();
     installLeadRenderNormalizer();
     installSaveCustomerCommentPreserver();

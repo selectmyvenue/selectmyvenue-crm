@@ -213,7 +213,7 @@ async function checkCRMAuth() {
         if (!session) {
 
             window.location.href =
-                "login.html";
+                "login.html?return="+encodeURIComponent(new URLSearchParams(location.search).get('space')||'enquiries');
 
             return null;
         }
@@ -501,10 +501,12 @@ function applyFilters() {
         );
 
     filteredLeads = filteredLeads.filter(lead => matchesWorkView(lead, currentWorkView));
+    const assignedOnly=window.smvAssignedFilterIds?.();
+    if(assignedOnly)filteredLeads=filteredLeads.filter(lead=>assignedOnly.has(String(lead.id)));
     if (['overdue','today','unscheduled'].includes(currentWorkView)) {
         filteredLeads.sort((a,b) => (Date.parse(a.follow_up_at) || Infinity) - (Date.parse(b.follow_up_at) || Infinity));
     }
-    const filterKey = [currentSearch, currentStatusFilter, currentWorkView].join('|');
+    const filterKey = [currentSearch, currentStatusFilter, currentWorkView, !!assignedOnly].join('|');
     if (filterKey !== leadPageFilterKey) { leadPage = 1; leadPageFilterKey = filterKey; }
     renderLeads();
 }
@@ -1298,6 +1300,11 @@ function matchesWorkView(lead, view, now = new Date()) {
     if (view === 'overdue') return Number.isFinite(due) && due < now.getTime();
     if (view === 'unscheduled') return !lead.follow_up_at;
     if (view === 'unassigned') return !lead.assigned_to;
+    if (view === 'brief'||view === 'ready') {
+        const missing=window.SMVMatchingEngine?.criticalMissing(lead);
+        const ready=missing&&missing.length===0&&lead.event_date>=indiaDay(now)&&lead.call_outcome!=='Wrong Number';
+        return view==='ready'?ready:!!missing?.length;
+    }
     if (view === 'new') return lead.status === 'new';
     return true;
 }
@@ -1305,6 +1312,9 @@ function setupWorkViews() {
     const toolbar = document.getElementById('leadWorkViews');
     if (!toolbar || toolbar.dataset.ready) return;
     toolbar.dataset.ready = 'true';
+    document.getElementById('smvLeadQueue')?.addEventListener('change',event=>{
+        currentWorkView=event.target.value; applyFilters();
+    });
     toolbar.addEventListener('click', event => {
         const button = event.target.closest('[data-work-view]');
         if (!button) return;
@@ -4970,6 +4980,7 @@ function setupVenueManagement() {
         renderVenues();
     });
 
+    document.getElementById('venueGapFilter')?.addEventListener('change',renderVenues);
     verification?.addEventListener("change", event => {
         venueVerificationFilter = event.target.value;
         renderVenues();
@@ -5483,8 +5494,14 @@ function renderPlanDistribution() {
 }
 
 function getFilteredVenues() {
+    const gap=document.getElementById('venueGapFilter')?.value||'all';
 
     return allVenues.filter(venue => {
+        if(gap==='price'&&venue.price_min_per_person>0)return false;
+        if(gap==='capacity'&&venue.capacity_max>0&&Number(venue.capacity_min||0)<=venue.capacity_max)return false;
+        if(gap==='map'&&Number(venue.latitude)&&Number(venue.longitude))return false;
+        if(gap==='event'&&venue.event_types?.length)return false;
+        if(gap==='food'&&venue.food_veg!=null&&venue.food_non_veg!=null&&(venue.food_veg||venue.food_non_veg))return false;
 
         const searchable = [
             venue.venue_name,
@@ -5935,6 +5952,7 @@ function openVenueModal(venue = null) {
 
     const hasVenueId = Boolean(venue?.id);
     venueFormMode = hasVenueId ? "edit" : "create";
+    form.dataset.expectedVersion=hasVenueId?venue.updated_at||'':'';
 
     setVenueDetailsMode(false);
     resetVenueSaveState();
@@ -7038,12 +7056,17 @@ async function saveVenue(event) {
                 .single();
         }
         else {
+            const version=document.getElementById("venueForm").dataset.expectedVersion;
+            if(!version)throw Error("Reopen this profile to load the latest details.");
             result = await client
                 .from("venues")
                 .update(payload)
                 .eq("id", id)
+                .eq("updated_at",version)
                 .select()
-                .single();
+                .maybeSingle();
+            if(!result.error&&!result.data)throw Error("This venue changed in another session. Copy your edits, reload and review the latest profile.");
+            if(result.data)document.getElementById("venueForm").dataset.expectedVersion=result.data.updated_at;
         }
     }
     catch (saveError) {
@@ -7508,10 +7531,15 @@ async function loadVenueAssignments() {
     }
 
     try {
-        const { data, error } = await client
-            .from("venue_enquiry_assignments")
-            .select("*")
-            .order("assigned_at", { ascending: false });
+        const data=[];
+        let error=null;
+        for(let start=0;;start+=1000){
+            const part=await client.from("venue_enquiry_assignments").select("*")
+              .order("assigned_at",{ascending:false}).order("id").range(start,start+999);
+            if(part.error){error=part.error;break;}
+            data.push(...(part.data||[]));
+            if((part.data||[]).length<1000)break;
+        }
 
         if (error) {
             console.warn(
@@ -7524,6 +7552,7 @@ async function loadVenueAssignments() {
         }
 
         allVenueAssignments = Array.isArray(data) ? data : [];
+        if(window.smvAssignedFilterIds?.()&&!document.querySelector('.editing'))applyFilters();
         assignedVenueDetails = {};
 
         const venueIds = [
@@ -8078,7 +8107,7 @@ async function openVenueAssignmentModal(enquiryId) {
     }
 
     assignmentCurrentLead = lead;
-    window.smvCustomerWA?.open(lead, getSupabaseClient());
+    window.smvCustomerWA?.open?.(lead, getSupabaseClient());
     assignmentSearch = "";
 
     const search = document.getElementById("assignmentVenueSearch");
@@ -8401,9 +8430,24 @@ async function saveVenueAssignments(options = {}) {
         )
     ).map(input => input.value);
 
-    /* Only checked venue controls represent an explicit staff action.
-       Never silently merge an AI/recommended shortlist into a database write:
-       recommendations may be displayed, but assignment requires a checked box. */
+    // Selected Now retains checked venues across filters. Only accept this lead's
+    // selection, and require confirmation for recommendations hidden by a filter.
+    const retained = window.smvSelectionForLead?.(leadToAssign.id) || [];
+    const hiddenSelections=retained.filter(id=>!visibleSelected.includes(id));
+    const available = new Map(assignmentVenueRows.map(v => [String(v.id),v]));
+    if ([...visibleSelected,...hiddenSelections].some(id => {
+        const v = available.get(id);
+        return !v || v.venue_status!=='approved' || v.verification_status!=='verified' ||
+            ['paused','cancelled'].includes(v.plan_status);
+    })) {
+        showAssignmentMessage("Venue eligibility changed. Reopen the assignment to review.", "error");
+        return {ok:false};
+    }
+    if (hiddenSelections.length) {
+        const names=hiddenSelections.map(id=>available.get(id).venue_name).join("\n");
+        if(!window.confirm("These selected venues are outside the current filter. Include them in this assignment?\n"+names))return {ok:false};
+        visibleSelected.push(...hiddenSelections);
+    }
     const selected = [...new Set(visibleSelected.map(String))];
 
     if (!selected.length) {
@@ -8411,7 +8455,7 @@ async function saveVenueAssignments(options = {}) {
             "Select at least one approved and verified venue.",
             "error"
         );
-        return;
+        return {ok:false};
     }
 
     assignmentSaveInFlight = true;
@@ -8421,7 +8465,10 @@ async function saveVenueAssignments(options = {}) {
     }
 
     try {
-        const waContext = window.smvCustomerWA?.capture(leadToAssign, selected);
+        const waContext = window.smvCustomerWA?.capture?.(leadToAssign, selected);
+        if(!waContext && document.getElementById('smvWAConsent')?.checked){
+            throw new Error("WhatsApp has not loaded. Reopen the enquiry before assigning with WhatsApp.");
+        }
         const { data: userData } = await client.auth.getUser();
         const assignedBy = userData?.user?.id || null;
         const note = safeValue(
@@ -8728,6 +8775,7 @@ async function initializeCRM() {
     setupVenueAssignment();
 
     setupAuthListener();
+    window.SMVOpenWorkspace?.();
 
     // Load lead workspace independently of optional venue capabilities.
     loadStage8Capabilities().catch(error => console.warn('Venue capabilities unavailable:', error));

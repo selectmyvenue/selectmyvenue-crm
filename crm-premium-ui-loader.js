@@ -270,13 +270,17 @@
     const isPhone=window.matchMedia(MOBILE_QUERY).matches;
     const mobileLink=getMobileLink();
 
+    // The column overrides belong last. Treat the preceding stylesheet as
+    // the tail so our own observer does not keep moving and reloading CSS.
+    const last=document.head.lastElementChild;
+    const tail=last?.id===FINAL_LAYOUT_STYLE_ID?last.previousElementSibling:last;
     if(isPhone && mobileLink){
-      if(premiumLink.nextElementSibling!==mobileLink || document.head.lastElementChild!==mobileLink){
+      if(premiumLink.nextElementSibling!==mobileLink || tail!==mobileLink){
         document.head.appendChild(premiumLink);
         document.head.appendChild(mobileLink);
       }
     }else{
-      if(document.head.lastElementChild!==premiumLink){
+      if(tail!==premiumLink){
         document.head.appendChild(premiumLink);
       }
     }
