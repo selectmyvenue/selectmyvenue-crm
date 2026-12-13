@@ -74,6 +74,8 @@
        return mode==='new'?!m.hardFail:engine.tier(m)===mode;
      }
      const groups=Array.from(group.options,option=>[option,option.textContent]);
+     // Open the strongest available group automatically, retaining every filter and fallback.
+     group.value=ranked.some(item=>inGroup(item,'strong'))?'strong':ranked.some(item=>inGroup(item,'possible'))?'possible':'new';
      function noResults(filteredBySearch){
        if(!ranked.length)return '<p>No eligible venues are available. Check listings with your administrator.</p>';
        if(filteredBySearch)return '<p>No venues match these filters. <button type="button" data-reset>Clear venue filters</button></p>';
