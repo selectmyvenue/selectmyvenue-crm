@@ -1,0 +1,12 @@
+# Only ship the CRM application to GitHub Pages.
+exclude:
+  - .github
+  - node_modules
+  - supabase
+  - tests
+  - docs
+  - EMPLOYEE-CRM.md
+  - HR_PORTAL_IMPLEMENTATION.md
+  - HR_PORTAL_PRODUCT_BLUEPRINT.md
+  - package.json
+  - package-lock.json
