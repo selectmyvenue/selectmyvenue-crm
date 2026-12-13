@@ -1,8 +1,70 @@
 const {JSDOM}=require('jsdom');const fs=require('node:fs');const assert=require('node:assert/strict');const path=require('node:path');const root=path.join(__dirname,'..');
-const lead={id:42,customer_name:'<img src=x onerror=alert(1)>',mobile:'9999999999',location:'Delhi',occasion:'Wedding',event_date:'2026-10-12',guests:90,status:'new',priority:'normal',source:'Website',created_at:'2026-09-17T10:00:00Z',updated_at:'2026-09-17T10:00:00Z',call_outcome:'Not Connected',contact_remark:'Previous customer conversation',internal_notes:'Previous customer conversation',follow_up_at:null};let saved=null;
-const client={realtime:{setAuth:async()=>{}},auth:{getSession:async()=>({data:{session:{access_token:'mock'}}}),getUser:async()=>({data:{user:{id:'employee'}}}),onAuthStateChange(){},signOut:async()=>({})},from(table){const q={select(){return q},eq(){return q},neq(){return q},gte(){return q},lte(){return q},lt(){return q},not(){return q},or(){return q},order(){return q},range(){return q},limit(){return q},single:async()=>({data:table==='staff_profiles'?{full_name:'Test employee',role:'agent',is_active:true}:lead}),then(resolve){return Promise.resolve({data:table==='crm_activity_log'?[]:table==='lead_followups'?[{note:'Previous customer conversation',created_at:'2026-09-17T10:00:00Z'}]:[lead],count:1}).then(resolve)}};return q;},channel(){return {on(){return this},subscribe(){return this}}},removeChannel(){},rpc:async(name,args)=>{saved={name,args};return {data:lead}}};
+const lead={id:42,customer_name:'<img src=x onerror=alert(1)>',mobile:'9999999999',location:'Delhi',occasion:'Wedding',event_date:'2026-10-12',guests:90,status:'new',priority:'normal',source:'Website',created_at:'2026-09-17T10:00:00Z',updated_at:'2026-09-17T10:00:00Z',call_outcome:'Not Connected',contact_remark:'Previous customer conversation',internal_notes:'Previous customer conversation',follow_up_at:null};let saved=null,failed=false;
+const writes=[];
+const client={realtime:{setAuth:async()=>{}},auth:{getSession:async()=>({data:{session:{access_token:'mock'}}}),getUser:async()=>({data:{user:{id:'employee'}}}),onAuthStateChange(){},signOut:async()=>({})},from(table){const q={select(){return q},eq(){return q},neq(){return q},gte(){return q},lte(){return q},lt(){return q},not(){return q},or(){return q},order(){return q},range(){return q},limit(){return q},single:async()=>({data:table==='staff_profiles'?{full_name:'Test employee',role:'agent',is_active:true}:lead}),then(resolve){return Promise.resolve({data:table==='crm_activity_log'?[]:table==='lead_followups'?[{note:'Previous customer conversation',created_at:'2026-09-17T10:00:00Z'}]:[lead],count:1}).then(resolve)}};return q;},channel(){return {on(){return this},subscribe(){return this}}},removeChannel(){},rpc:async(name,args)=>{saved={name,args};writes.push(saved);
+ if(failed)return {error:{code:'40001',message:'conflict'}};
+ const next={...lead,...args.p_patch};
+ return {data:next}}};
 (async()=>{const dom=new JSDOM(fs.readFileSync(path.join(root,'employee/index.html'),'utf8'),{url:'https://crm.selectmyvenue.com/employee/',runScripts:'outside-only'});const w=dom.window;w.fetch=async()=>({ok:true,status:200,json:async()=>({})});w.supabase={createClient:()=>client};w.HTMLDialogElement.prototype.showModal=function(){this.open=true};w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'))};
  w.eval(fs.readFileSync(path.join(root,'employee/common.js'),'utf8'));w.eval(fs.readFileSync(path.join(root,'employee/employee.js'),'utf8'));const tick=()=>new Promise(r=>setTimeout(r,30));await tick();const d=w.document;
  assert.equal(d.getElementById('workspace').hidden,false);assert.equal(d.querySelectorAll('#leadsBody tr').length,1);assert.equal(d.querySelectorAll('#leadsBody img').length,0);assert(d.querySelector('.lead-name').textContent.includes('<img'));console.log('PASS authenticated table and escaped customer text');
- d.querySelector('.lead-name').click();await tick();assert(d.getElementById('leadDialog').open);assert(d.getElementById('latestComment').textContent.includes('Previous customer conversation'));
+
+ const master=new JSDOM(fs.readFileSync(path.join(root,'dashboard.html'),'utf8'));
+ const headings=(doc)=>Array.from(doc.querySelectorAll('.leads-table thead th'),t=>t.textContent.trim().replace(/\s+/g,' ').toUpperCase());
+ assert.equal(headings(d).length,15);
+ assert.deepEqual(headings(d),headings(master.window.document));
+ master.window.close();
+ const click=selector=>d.querySelector(selector).click(),select=field=>d.querySelector('#leadsBody select[data-field="'+field+'"]');
+ const change=(field,value)=>{
+   const control=select(field);
+   control.click();control.value=value;
+   assert.equal(control.value,value);
+   control.dispatchEvent(new w.Event('change',{bubbles:true}));
+ };
+ click('.lead-name');await tick();
+ assert(!d.querySelector('dialog[open]'));
+ for(const [field,value] of Object.entries({source:'WhatsApp',occasion:'Mehndi / Haldi',food_preference:'Both',location:'Gurgaon',status:'converted'})){
+   const before=writes.length;
+   change(field,value);await tick();
+   assert.equal(writes.length,before+1);
+   assert.equal(saved.args.p_id,42);
+   assert.equal(saved.args.p_expected_updated_at,lead.updated_at);
+   assert.deepEqual({...saved.args.p_patch},{[field]:value});
+   assert.equal(d.querySelector('dialog[open]'),null);
+ }
+ console.log('PASS 15 master headings, isolated five inline dropdowns, matching id and single-field patches');
+ failed=true;
+ change('status','booked');await tick();
+ assert.equal(select('status').value,'converted');
+ assert.match(d.getElementById('message').textContent,/Another user/);
+ failed=false;
+ for(const [field,value,expected] of [['guests','200',200],['preferred_area','Sector 67','Sector 67'],['budget_per_person','1350',1350],['event_date','2031-08-12','2031-08-12']]){
+   click('#leadsBody button[data-field="'+field+'"]');
+   const input=d.querySelector('.emp-inline-editor');
+   input.value=value;
+   const before=writes.length;
+   input.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter'}));await tick();
+   assert.equal(writes.length,before+1);
+   assert.deepEqual({...saved.args.p_patch},{[field]:expected});
+ }
+ click('button[data-field="guests"]');
+ const input=d.querySelector('.emp-inline-editor'),before=writes.length;
+ input.value='999';
+ await d.getElementById('refresh').onclick();
+ assert(input.isConnected);
+ input.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape'}));
+ assert.equal(writes.length,before);
+ assert.equal(d.querySelector('.emp-inline-editor'),null);
+ console.log('PASS conflict recovery, numeric, text and date edits, pending refresh and Escape');
+ click('[data-comment=view]');
+ assert(d.getElementById('commentDialog').open);
+ assert(!d.getElementById('leadDialog').open);
+ assert(d.getElementById('commentText').readOnly);
+ click('#closeComment');
+ click('[data-comment=edit]');
+ d.getElementById('commentText').value='Discuss event package';
+ d.getElementById('commentForm').dispatchEvent(new w.Event('submit',{cancelable:true}));await tick();
+ assert.deepEqual({...saved.args.p_patch},{internal_notes:'Discuss event package'});
+ assert(!d.getElementById('commentDialog').open);
+ click('[data-action=details]');await tick();assert(d.getElementById('leadDialog').open);assert(d.getElementById('latestComment').textContent.includes('Previous customer conversation'));
  d.getElementById('field_guests').value='150';d.getElementById('field_follow_up_at').value='2026-09-18T15:30';d.getElementById('newComment').value='Wants a venue for 150 guests';d.getElementById('logCall').checked=true;d.getElementById('leadForm').dispatchEvent(new w.Event('submit',{cancelable:true}));await tick();assert.equal(saved.name,'smv_employee_save_lead');assert.equal(saved.args.p_patch.guests,150);assert.equal(saved.args.p_patch.follow_up_at,'2026-09-18T10:00:00.000Z');assert.equal(saved.args.p_log_call,true);assert.equal(saved.args.p_patch.assigned_to,undefined);assert.equal(saved.args.p_expected_updated_at,lead.updated_at);assert.equal(d.getElementById('leadDialog').open,false);console.log('PASS save, India time conversion, call comment and concurrency version');dom.window.close();})();

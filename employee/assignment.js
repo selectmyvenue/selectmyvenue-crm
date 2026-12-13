@@ -31,10 +31,20 @@
  function allowed(row){
    return userId&&status&&(status.scope==='all'||(status.scope==='own'&&row.assigned_to===userId));
  }
- function action(row){
-   if(!allowed(row))return '';
-   if(['closed','lost','booked','not-interested'].includes(row.status)||row.call_outcome==='Wrong Number'||(row.event_date&&row.event_date<day(new Date())))return '';
-   return '<br><button class="smv-match-open" type="button" data-match="'+esc(row.id)+'">Assign venues</button>';
+ function action(row,count=0){
+   if(!allowed(row))return '<span class="assign-limit" title="Venue assignment is unavailable for this enquiry">Restricted</span>';
+   const badge=count>0?'<span class="assign-count" title="Venues assigned">'+Number(count)+'</span>':'';
+   const reason=['closed','lost','booked','not-interested'].includes(row.status)?'Closed enquiry':
+     row.call_outcome==='Wrong Number'?'Wrong number':row.event_date&&row.event_date<day(new Date())?'Past event':'';
+   if(reason)return '<span class="assign-limit">'+reason+' '+badge+'</span>';
+   return '<button class="smv-match-open" type="button" data-match="'+esc(row.id)+'" title="Open Smart Venue Matches"><span>+ Assign</span>'+badge+'</button>';
+ }
+ async function counts(rows){
+   const ids=rows.filter(allowed).map(row=>row.id);
+   if(!ids.length)return {};
+   const {data,error}=await client.rpc('smv_employee_venue_counts',{p_ids:ids});
+   if(error)throw error;
+   return data||{};
  }
  async function open(id,onSaved){
    if(opening||dialog?.open)return;
@@ -57,21 +67,47 @@
      const [search,group,type,price,count]=d.querySelectorAll('input,select');
      const list=d.querySelector('.desk-scroll'),info=d.querySelector('[role=status]'),picks=d.querySelector('.desk-picks'),review=d.querySelector('.desk-approve');
      let saving=false;
+     function inGroup({v,m},mode){
+       if(mode==='all')return true;
+       if(mode==='previous')return !!v.prior;
+       if(v.prior)return false;
+       return mode==='new'?!m.hardFail:engine.tier(m)===mode;
+     }
+     const groups=Array.from(group.options,option=>[option,option.textContent]);
+     function noResults(filteredBySearch){
+       if(!ranked.length)return '<p>No eligible venues are available. Check listings with your administrator.</p>';
+       if(filteredBySearch)return '<p>No venues match these filters. <button type="button" data-reset>Clear venue filters</button></p>';
+       const conflicts=ranked.filter(item=>inGroup(item,'excluded')).length;
+       const prior=ranked.filter(item=>inGroup(item,'previous')).length;
+       return '<p>No venues in this group. '+
+         (conflicts?'<button type="button" data-group="excluded">Review conflicts ('+conflicts+')</button> ':'')+
+         (prior?'<button type="button" data-group="previous">Previously assigned ('+prior+')</button> ':'')+
+         '<button type="button" data-group="all">All venues</button></p>';
+     }
+     list.addEventListener('click',e=>{
+       const b=e.target.closest('button');
+       if(!b||saving)return;
+       if(b.hasAttribute('data-reset'))search.value=type.value=price.value=count.value='';
+       if(b.dataset.group)group.value=b.dataset.group;
+       draw();list.scrollTop=0;
+     });
      function draw(){
        const q=search.value.trim().toLowerCase();
-       const filtered=ranked.filter(({v,m})=>{
-         const tier=engine.tier(m),mode=group.value;
-         return (mode==='all'||(mode==='previous'?v.prior:!v.prior&&(mode==='new'?!m.hardFail:tier===mode)))&&
-           (!q||[v.venue_name,v.area,v.city,v.address].join(' ').toLowerCase().includes(q))&&
+       const pool=ranked.filter(({v})=>{
+         return (!q||[v.venue_name,v.area,v.city,v.address].join(' ').toLowerCase().includes(q))&&
            (!type.value||type.value===v.venue_type)&&
            (!(+price.value>0)||(v.price_min_per_person>0&&v.price_min_per_person<=+price.value))&&
            (!(+count.value>0)||(v.capacity_max>=+count.value&&(!v.capacity_min||v.capacity_min<=+count.value)));
        });
+       for(const [option,title] of groups){
+         option.textContent=title+' ('+pool.filter(item=>inGroup(item,option.value)).length+')';
+       }
+       const filtered=pool.filter(item=>inGroup(item,group.value));
        list.innerHTML=filtered.map(({v,m})=>{
          const label=v.prior?(v.prior==='cancelled'?'Cancelled · admin review':'Already assigned'):engine.tier(m);
          const details=[v.area,v.city,v.venue_type,v.capacity_max?'Up to '+v.capacity_max:'Capacity unknown',v.price_min_per_person?'From ₹'+v.price_min_per_person:'Check price',m.distanceKm!=null?m.distanceKm.toFixed(1)+' km · '+m.distanceMode:''].filter(Boolean);
          return '<label class="desk-option"><input type="checkbox" value="'+esc(v.id)+'" '+(selected.has(v.id)?'checked ':'')+(v.prior||m.hardFail||saving?'disabled':'')+'><span>'+esc(v.venue_name)+'<small>'+esc(details.join(' · '))+'</small><small>'+esc(m.reasons.join(' · '))+'</small><small class="desk-warn">'+esc(m.warnings.join(' · '))+'</small></span><strong>'+m.score+'% · '+esc(label)+'</strong></label>';
-       }).join('')||'<p>No results. Change filters or check the customer brief.</p>';
+       }).join('')||noResults(q||type.value||price.value||count.value);
        update();
        info.textContent=filtered.length+' shown · '+selected.size+' selected · Partner CRM only. No customer WhatsApp.';
      }
@@ -111,5 +147,5 @@
      document.body.append(d);draw();d.showModal();
    }catch(e){toast(e.message);}finally{opening=false;}
  }
- window.SMVTeam=Object.freeze({refresh,reset,action,open});
+ window.SMVTeam=Object.freeze({refresh,reset,action,open,counts});
 })();

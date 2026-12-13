@@ -1,15 +1,156 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Employee CRM · Select My Venue</title><link rel="icon" href="../logo.png"><link rel="stylesheet" href="employee.css?v=20260923-desktop-clean-2"><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script><script defer src="common.js"></script><link rel="stylesheet" href="../smv-desk.css?v=20261214">
-<script defer src="../crm-employee-integration.js?v=20261214-desk"></script>
-<script defer src="../smv-review.js?v=20261214"></script>
-<script defer src="assignment.js?v=20261214"></script>
-<script defer src="employee.js?v=20261214"></script><link rel="stylesheet" href="../crm-branding.css?v=20260923-logo-tight-1"><link rel="stylesheet" href="employee-mobile.css?v=20261002-logout-v6"><script defer src="employee-mobile.js?v=20261002-logout-v8"></script></head><body class="employee-page">
-<header><div class="brand"><img src="../logo.png" alt="Select My Venue"><div><strong>Employee CRM</strong><small id="welcome">Your leads. Your conversations.</small></div></div><div class="actions" id="accountActions" hidden><span id="syncState" class="sync">Connecting…</span><button id="passwordButton" class="quiet">Change password</button><button id="logout" class="dark">Logout</button></div></header>
-<main><section id="loginPanel" class="login card"><span class="eyebrow">SELECT MY VENUE</span><h1>Welcome to your workspace</h1><p>Sign in with the account provided by your administrator.</p><form id="loginForm"><label>Email<input id="loginEmail" type="email" autocomplete="username" required></label><label>Password<input id="loginPassword" type="password" autocomplete="current-password" required></label><button type="submit">Sign in</button><p id="loginMessage" role="status"></p></form><small>Need access or a password reset? Contact your administrator.</small></section>
-<section id="workspace" hidden><div class="stats employee-filter-cards" id="employeeFilterCards"><button type="button" class="stat-card active" data-quick-filter="all"><small>All leads</small><strong id="totalCount">—</strong></button><button type="button" class="stat-card" data-quick-filter="new"><small>New leads</small><strong id="newCount">—</strong></button><button type="button" class="stat-card" data-quick-filter="interested"><small>Interested</small><strong id="interestedCount">—</strong></button><button type="button" class="stat-card" data-quick-filter="call-back"><small>Call Back</small><strong id="callBackCount">—</strong></button><button type="button" class="stat-card" data-quick-filter="follow-up"><small>Follow-up</small><strong id="followUpCount">—</strong></button><button type="button" class="stat-card" data-quick-filter="not-pick"><small>No Pick</small><strong id="notPickCount">—</strong></button><button type="button" class="stat-card" data-quick-filter="assigned"><small>Assigned</small><strong id="assignedCount">—</strong></button></div>
-<div class="card"><div class="section-head"><div><h1>Leads</h1><p id="resultCount">Loading enquiries…</p><p class="edit-hint">Use the Location, Event Type, Call Status and Lead Status dropdowns for quick updates. Click the customer name, Comment, or View / edit for detailed updates, follow-up, visit date, requirements and notes.</p></div><button id="refresh" class="quiet">↻ Refresh</button></div>
-<form id="filters" class="filters"><label>Status<select id="filterStatus"><option value="">All statuses</option></select></label><label>Name / mobile<input id="search" type="search" placeholder="Search name or phone" maxlength="100"></label><label>Created from<input id="createdFrom" type="date"></label><label>Created to<input id="createdTo" type="date"></label><label>Visit date<input id="visitDate" type="date"></label><label>Follow-up date<input id="followDate" type="date"></label><button id="clearFilters" type="button" class="quiet">Clear</button></form>
-<div class="table-wrap"><table><colgroup><col style="width:13%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:8%"><col style="width:9%"><col style="width:9%"><col style="width:10%"><col style="width:10%"><col style="width:11%"><col style="width:10%"></colgroup><thead><tr><th>Customer</th><th>Phone</th><th>Created Date</th><th>Venue / Area</th><th>Source</th><th>Event</th><th>Event Date</th><th>Guests</th><th>Location</th><th>Status</th><th>Comment</th></tr></thead><tbody id="leadsBody"></tbody></table></div><div class="pagination"><span id="pageInfo"></span><div><button id="previous" class="quiet">Previous</button><button id="next" class="quiet">Next</button></div></div></div></section>
-<p id="message" class="message" role="status" aria-live="polite"></p></main>
-<dialog id="leadDialog"><form id="leadForm"><div class="section-head"><div><span class="eyebrow">CUSTOMER CONVERSATION</span><h2 id="leadTitle">Update lead</h2></div><button class="quiet" type="button" id="closeLead" aria-label="Close">✕</button></div><p id="conflictNotice" class="warning" hidden>This lead changed while you were editing. Close and reopen it to load the latest details.</p><p id="latestComment" style="white-space:pre-wrap;margin-bottom:16px"></p><div id="leadFields" class="form-grid"></div><label class="comment-label">New call comment<textarea id="newComment" maxlength="4000" rows="3" placeholder="What did the customer discuss? Add the next action…"></textarea></label><label class="checkbox"><input id="logCall" type="checkbox"> Record this as a call attempt</label><details><summary>Your activity on this lead</summary><div id="history"></div></details><p id="saveMessage" role="status"></p><div class="dialog-actions"><button type="button" class="quiet" id="cancelLead">Cancel</button><button type="submit" id="saveLead">Save changes</button></div></form></dialog>
-<dialog id="passwordDialog"><form id="passwordForm"><h2>Change password</h2><label>New password<input type="password" id="newPassword" minlength="12" maxlength="128" autocomplete="new-password" required></label><label>Confirm password<input type="password" id="confirmPassword" minlength="12" autocomplete="new-password" required></label><p id="passwordMessage" role="status"></p><div class="dialog-actions"><button type="button" class="quiet" id="closePassword">Cancel</button><button type="submit">Save password</button></div></form></dialog>
-</body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Employee CRM · Select My Venue</title>
+  <link rel="icon" href="../logo.png">
+  <link rel="stylesheet" href="workspace.css?v=20261214-2">
+  <link rel="stylesheet" href="../smv-desk.css?v=20261214">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
+  <script defer src="common.js"></script>
+  <script defer src="../crm-employee-integration.js?v=20261214-desk"></script>
+  <script defer src="../smv-review.js?v=20261214"></script>
+  <script defer src="assignment.js?v=20261214-2"></script>
+  <script defer src="employee.js?v=20261214-2"></script>
+</head>
+<body class="employee-page">
+<header>
+  <div class="brand">
+    <img src="../logo.png" alt="Select My Venue">
+    <div><strong>Employee CRM</strong><small id="welcome">Select My Venue</small></div>
+  </div>
+  <div class="actions" id="accountActions" hidden>
+    <span id="syncState" class="sync" role="status">Connecting…</span>
+    <button id="passwordButton" class="quiet">Change password</button>
+    <button id="logout" class="dark">Logout</button>
+  </div>
+</header>
+<main>
+  <section id="loginPanel" class="login card"><span class="eyebrow">SELECT MY VENUE</span><h1>Welcome to your workspace</h1><p>Sign in with the account provided by your administrator.</p><form id="loginForm"><label>Email<input id="loginEmail" type="email" autocomplete="username" required></label><label>Password<input id="loginPassword" type="password" autocomplete="current-password" required></label><button type="submit">Sign in</button><p id="loginMessage" role="status"></p></form><small>Need access or a password reset? Contact your administrator.</small></section>
+  <section id="workspace" hidden aria-labelledby="enquiryTitle">
+    <div class="section-head">
+      <h1 id="enquiryTitle">Customer Enquiries</h1>
+      <span id="resultCount" role="status">Loading enquiries…</span>
+      <button id="refresh" class="quiet" type="button">↻ Refresh</button>
+    </div>
+    <div class="stats employee-filter-cards" id="employeeFilterCards"><button type="button" class="stat-card active" data-quick-filter="all"><small>All leads</small><strong id="totalCount">—</strong></button>
+      <button type="button" class="stat-card" data-quick-filter="new"><small>New leads</small><strong id="newCount">—</strong></button>
+      <button type="button" class="stat-card" data-quick-filter="interested"><small>Interested</small><strong id="interestedCount">—</strong></button>
+      <button type="button" class="stat-card" data-quick-filter="call-back"><small>Call Back</small><strong id="callBackCount">—</strong></button>
+      <button type="button" class="stat-card" data-quick-filter="follow-up"><small>Follow-up</small><strong id="followUpCount">—</strong></button>
+      <button type="button" class="stat-card" data-quick-filter="not-pick"><small>Not Pick</small><strong id="notPickCount">—</strong></button>
+      <button type="button" class="stat-card" data-quick-filter="assigned" hidden><small>Assigned</small><strong id="assignedCount">—</strong></button>
+      </div>
+    <div class="card">
+      <form id="filters" class="filters">
+        <label class="search">Search enquiries<input id="search" type="search" placeholder="Name, phone, area, event…" maxlength="100" autocomplete="off"></label>
+        <label>Status<select id="filterStatus"><option value="">All statuses</option></select></label>
+        <label>Work queue<select id="workQueue">
+          <option value="">All enquiries</option>
+          <option value="mine">Assigned to me</option>
+          <option value="today">Follow up today</option>
+          <option value="overdue">Overdue</option>
+          <option value="unscheduled">No follow-up</option>
+          <option value="unassigned">No employee</option>
+          <option value="priority">High priority</option>
+        </select></label>
+        <label>Created from<input id="createdFrom" type="date"></label>
+        <label>Created to<input id="createdTo" type="date"></label>
+        <label>Visit date<input id="visitDate" type="date"></label>
+        <label>Follow-up date<input id="followDate" type="date"></label>
+        <button type="button" class="phone-only quiet" id="toggleFilters" aria-expanded="false">Filters</button>
+        <button id="clearFilters" type="button" class="quiet">Clear</button>
+      </form>
+      <div class="table-wrap">
+        <table class="leads-table" aria-labelledby="enquiryTitle">
+          <colgroup><col style="width:8.5%"><col style="width:8.5%"><col style="width:7%"><col style="width:7.5%"><col style="width:6%"><col style="width:7%"><col style="width:6%"><col style="width:4.5%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:6.5%"><col style="width:8%"><col style="width:7%"><col style="width:5.5%"><col style="width:7%"></colgroup>
+          <thead><tr>
+            <th scope="col">CUSTOMER</th>
+            <th scope="col">PHONE</th>
+            <th scope="col">CREATED DATE</th>
+            <th scope="col">VENUE / AREA</th>
+            <th scope="col">SOURCE</th>
+            <th scope="col">EVENT</th>
+            <th scope="col">EVENT DATE</th>
+            <th scope="col">GUESTS</th>
+            <th scope="col">BUDGET / PERSON</th>
+            <th scope="col">FOOD</th>
+            <th scope="col">LOCATION</th>
+            <th scope="col">STATUS</th>
+            <th scope="col">COMMENT</th>
+            <th scope="col">DETAILS</th>
+            <th scope="col">ASSIGN</th>
+          </tr></thead>
+          <tbody id="leadsBody"></tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <span id="pageInfo"></span>
+        <div><button id="previous" class="quiet" disabled>Previous</button> <button id="next" class="quiet" disabled>Next</button></div>
+      </div>
+    </div>
+  </section>
+  <p id="message" class="message" role="status" aria-live="polite"></p>
+</main>
+<dialog id="commentDialog" aria-labelledby="commentTitle">
+  <form id="commentForm">
+    <span class="eyebrow">ENQUIRY COMMENT</span>
+    <h2 id="commentTitle"></h2>
+    <label>Internal comment<textarea id="commentText" maxlength="10000" rows="6"></textarea></label>
+    <p id="commentMessage" role="status"></p>
+    <div class="dialog-actions">
+      <button id="closeComment" type="button" class="quiet">Close</button>
+      <button id="saveComment" type="submit">Save comment</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="leadDialog" aria-labelledby="leadTitle">
+  <form id="leadForm">
+  <div class="section-head">
+  <div>
+  <span class="eyebrow">CUSTOMER CONVERSATION</span>
+  <h2 id="leadTitle">Update lead</h2>
+  </div>
+  <button class="quiet" type="button" id="closeLead" aria-label="Close">✕</button>
+  </div>
+  <p id="conflictNotice" class="warning" hidden>This lead changed while you were editing. Close and reopen it to load the latest details.</p>
+  <p id="latestComment">
+  </p>
+  <div id="leadFields" class="form-grid">
+  </div>
+  <label class="comment-label">New call comment (replaces the current comment)<textarea id="newComment" maxlength="4000" rows="3" placeholder="What did the customer discuss? Add the next action…"></textarea>
+  </label>
+  <label class="checkbox">
+  <input id="logCall" type="checkbox"> Record this as a call attempt</label>
+  <details>
+  <summary>Your activity on this lead</summary>
+  <div id="history">
+  </div>
+  </details>
+  <p id="saveMessage" role="status">
+  </p>
+  <div class="dialog-actions">
+  <button type="button" class="quiet" id="cancelLead">Cancel</button>
+  <button type="submit" id="saveLead">Save changes</button>
+  </div>
+  </form>
+  </dialog>
+<dialog id="passwordDialog" aria-label="Change password">
+  <form id="passwordForm">
+  <h2>Change password</h2>
+  <label>New password<input type="password" id="newPassword" minlength="12" maxlength="128" autocomplete="new-password" required>
+  </label>
+  <label>Confirm password<input type="password" id="confirmPassword" minlength="12" autocomplete="new-password" required>
+  </label>
+  <p id="passwordMessage" role="status">
+  </p>
+  <div class="dialog-actions">
+  <button type="button" class="quiet" id="closePassword">Cancel</button>
+  <button type="submit">Save password</button>
+  </div>
+  </form>
+  </dialog>
+</body>
+</html>
