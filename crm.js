@@ -688,7 +688,7 @@
     window.setTimeout(updateActionBadge, 1200);
   }
 
-  addScript("crm-base.js?v=20261212-customer-wa-location", function () {
+  addScript("crm-base.js?v=20261213-customer-wa-auto-1", function () {
     let checks = 0;
     const waitForCore = window.setInterval(function () {
       checks += 1;

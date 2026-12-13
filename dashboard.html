@@ -85,7 +85,7 @@
     ====================================================== -->
 
     <script
-        src="crm.js?v=20261212-customer-wa-location"
+        src="crm.js?v=20261213-customer-wa-auto-1"
         defer
     ></script>
 <script defer src="smv-enterprise-assignment-center.js?v=20261110-enterprise-v2"></script>
@@ -95,7 +95,7 @@
 
     <script defer src="venue-media-manager.js?v=20261001-gallery-upload-fix-2"></script>
 
-    <script defer src="crm-employee-integration.js?v=20261212-customer-wa-location"></script>
+    <script defer src="crm-employee-integration.js?v=20261213-customer-wa-auto-1"></script>
     <script defer src="smv-business-os.js?v=20261211-premium-4"></script>
     <script defer src="smv-business-intelligence.js?v=20261107-bi-1"></script>
     <script defer src="smv-growth-quality-centre.js?v=20261109-gq-1"></script>
@@ -239,6 +239,25 @@
 }
 </style>
 <link rel="stylesheet" href="crm-header-layout-v2.css?v=20261107-header-layout-v2">
+    <style>
+        #venueAssignmentModal #smvCustomerWA[hidden], #venueAssignmentModal #smvWATest[hidden]{display:none!important}
+        #venueAssignmentModal #smvCustomerWA{display:flex;align-items:center;gap:12px;flex:1 1 auto;min-width:0;grid-column:1/-1;margin-right:auto;text-align:left}
+        #smvCustomerWA label{display:flex!important;align-items:center!important;gap:6px!important;margin:0!important;letter-spacing:0!important;text-transform:none!important;font-size:12px!important;line-height:1.3!important;color:#134e42!important;font-weight:750!important;cursor:pointer}
+        #smvCustomerWA #smvWAConsent{width:17px!important;height:17px!important;min-height:0!important;flex:0 0 17px!important;accent-color:#08735f;cursor:pointer;margin:0!important}
+        #smvCustomerWA #smvWAResult{display:block;font:500 11px/1.3 system-ui;color:#435d55;margin:3px 0 0 23px;overflow-wrap:anywhere}
+        #smvCustomerWA #smvWAResult[data-warning="true"]{color:#984410}
+        html body #venueAssignmentModal #smvCustomerWA #smvWATest{background:#eaf7f1!important;color:#0a5b49!important;border:1px solid #bbdace!important;border-radius:8px!important;min-height:34px!important;height:auto!important;min-width:90px!important;flex:0 1 auto!important;white-space:normal!important;padding:6px 10px!important;font:700 11px/1.25 system-ui!important;cursor:pointer}
+        #smvWATest:disabled{opacity:.62}
+        @media(max-width:1050px){
+            #venueAssignmentModal .venue-assignment-actions{flex-wrap:wrap!important}
+            #venueAssignmentModal #smvCustomerWA{flex-basis:100%;gap:8px;justify-content:space-between}
+        }
+        @media(max-width:600px){
+            html body #venueAssignmentModal .venue-assignment-actions #cancelVenueAssignment{grid-column:1/-1;min-height:26px!important;height:28px!important;padding:3px!important}
+            #smvCustomerWA #smvWAResult{margin-left:0;font-size:10px}
+        }
+    </style>
+    <script defer src="crm-customer-whatsapp.js?v=20261213-customer-wa-auto-1"></script>
 </head>
 
 
@@ -2359,6 +2378,16 @@
             <div id="venueAssignmentMessage" class="form-message" role="status" aria-live="polite"></div>
 
             <div class="venue-assignment-actions">
+                <div id="smvCustomerWA" hidden>
+                    <div>
+                        <label>
+                            <input id="smvWAConsent" type="checkbox" autocomplete="off" disabled aria-describedby="smvWAResult">
+                            <span id="smvWALabel">Customer WhatsApp</span>
+                        </label>
+                        <span id="smvWAResult" role="status" aria-live="polite"></span>
+                    </div>
+                    <button type="button" id="smvWATest" hidden disabled title="Send only to your verified test number. No assignment.">Test on my WhatsApp</button>
+                </div>
                 <button
                     type="button"
                     id="cancelVenueAssignment"

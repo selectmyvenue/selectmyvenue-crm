@@ -8078,6 +8078,7 @@ async function openVenueAssignmentModal(enquiryId) {
     }
 
     assignmentCurrentLead = lead;
+    window.smvCustomerWA?.open(lead, getSupabaseClient());
     assignmentSearch = "";
 
     const search = document.getElementById("assignmentVenueSearch");
@@ -8420,6 +8421,7 @@ async function saveVenueAssignments(options = {}) {
     }
 
     try {
+        const waContext = window.smvCustomerWA?.capture(leadToAssign, selected);
         const { data: userData } = await client.auth.getUser();
         const assignedBy = userData?.user?.id || null;
         const note = safeValue(
@@ -8427,101 +8429,112 @@ async function saveVenueAssignments(options = {}) {
         ).trim() || null;
 
         const selectedUnique = [...new Set(selected.map(String))];
-        const { data: latestAssignments, error: latestAssignmentError } = await client
-            .from("venue_enquiry_assignments")
-            .select("id,venue_id,assignment_status")
-            .eq("enquiry_id", leadToAssign.id)
-            .in("venue_id", selectedUnique);
-
-        if (latestAssignmentError) {
-            throw latestAssignmentError;
-        }
-
-        const latest = Array.isArray(latestAssignments)
-            ? latestAssignments
-            : [];
-
-        const activeVenueIds = new Set(
-            latest
-                .filter(item => safeValue(item.assignment_status) !== "cancelled")
-                .map(item => String(item.venue_id))
-        );
-
-        const cancelledByVenue = new Map(
-            latest
-                .filter(item => safeValue(item.assignment_status) === "cancelled")
-                .map(item => [String(item.venue_id), item])
-        );
-
-        const nowIso = new Date().toISOString();
-        const reactivatedVenueIds = [];
-        const cancelledToReactivate = selectedUnique.filter(
-            venueId =>
-                !activeVenueIds.has(String(venueId)) &&
-                cancelledByVenue.has(String(venueId))
-        );
-
-        /* UNIQUE(enquiry_id, venue_id) means a cancelled venue must be reactivated,
-           not inserted again. This is the normal re-assignment path. */
-        for (const venueId of cancelledToReactivate) {
-            const existing = cancelledByVenue.get(String(venueId));
-
-            const { error: reactivateError } = await client
+        let rows, reactivatedVenueIds, waStatus = "";
+        if (waContext) {
+            // The assignment and outbox entry commit together. Never fall back to a
+            // second write on an ambiguous network response.
+            const result = await window.smvCustomerWA.save(waContext, selectedUnique, note);
+            rows = result.created.map(venue_id => ({venue_id}));
+            reactivatedVenueIds = result.reactivated;
+            waStatus = result.job_id ? " Customer WhatsApp queued." : " No new links to send.";
+        } else {
+            const { data: latestAssignments, error: latestAssignmentError } = await client
                 .from("venue_enquiry_assignments")
-                .update({
-                    assignment_status: "assigned",
-                    assignment_note: note,
-                    assigned_by: assignedBy,
-                    assigned_at: nowIso,
-                    updated_at: nowIso,
-                    first_viewed_at: null,
-                    first_contacted_at: null,
-                    last_activity_at: null,
-                    partner_note: null,
-                    site_visit_at: null,
-                    follow_up_at: null,
-                    converted_at: null,
-                    lost_reason: null
-                })
-                .eq("id", existing.id);
+                .select("id,venue_id,assignment_status")
+                .eq("enquiry_id", leadToAssign.id)
+                .in("venue_id", selectedUnique);
 
-            if (reactivateError) {
-                throw reactivateError;
+            if (latestAssignmentError) {
+                throw latestAssignmentError;
             }
 
-            reactivatedVenueIds.push(String(venueId));
-        }
+            const latest = Array.isArray(latestAssignments)
+                ? latestAssignments
+                : [];
 
-        /*
-           IMPORTANT: assigning additional venues is append-only.
-           Existing active assignments must never be cancelled merely because
-           they are not visible/checked in this modal. Manual unassignment is
-           handled only by the explicit Remove/Unassign control, which updates
-           assignment_status to "cancelled".
-        */
+            const activeVenueIds = new Set(
+                latest
+                    .filter(item => safeValue(item.assignment_status) !== "cancelled")
+                    .map(item => String(item.venue_id))
+            );
 
-        const rows = selectedUnique
-            .filter(
+            const cancelledByVenue = new Map(
+                latest
+                    .filter(item => safeValue(item.assignment_status) === "cancelled")
+                    .map(item => [String(item.venue_id), item])
+            );
+
+            const nowIso = new Date().toISOString();
+            reactivatedVenueIds = [];
+            const cancelledToReactivate = selectedUnique.filter(
                 venueId =>
                     !activeVenueIds.has(String(venueId)) &&
-                    !cancelledByVenue.has(String(venueId))
-            )
-            .map(venueId => ({
-                enquiry_id: leadToAssign.id,
-                venue_id: venueId,
-                assignment_status: "assigned",
-                assignment_note: note,
-                assigned_by: assignedBy
-            }));
+                    cancelledByVenue.has(String(venueId))
+            );
 
-        if (rows.length) {
-            const { error } = await client
-                .from("venue_enquiry_assignments")
-                .insert(rows);
+            /* UNIQUE(enquiry_id, venue_id) means a cancelled venue must be reactivated,
+               not inserted again. This is the normal re-assignment path. */
+            for (const venueId of cancelledToReactivate) {
+                const existing = cancelledByVenue.get(String(venueId));
 
-            if (error) {
-                throw error;
+                const { error: reactivateError } = await client
+                    .from("venue_enquiry_assignments")
+                    .update({
+                        assignment_status: "assigned",
+                        assignment_note: note,
+                        assigned_by: assignedBy,
+                        assigned_at: nowIso,
+                        updated_at: nowIso,
+                        first_viewed_at: null,
+                        first_contacted_at: null,
+                        last_activity_at: null,
+                        partner_note: null,
+                        site_visit_at: null,
+                        follow_up_at: null,
+                        converted_at: null,
+                        lost_reason: null
+                    })
+                    .eq("id", existing.id);
+
+                if (reactivateError) {
+                    throw reactivateError;
+                }
+
+                reactivatedVenueIds.push(String(venueId));
             }
+
+            /*
+               IMPORTANT: assigning additional venues is append-only.
+               Existing active assignments must never be cancelled merely because
+               they are not visible/checked in this modal. Manual unassignment is
+               handled only by the explicit Remove/Unassign control, which updates
+               assignment_status to "cancelled".
+            */
+
+            rows = selectedUnique
+                .filter(
+                    venueId =>
+                        !activeVenueIds.has(String(venueId)) &&
+                        !cancelledByVenue.has(String(venueId))
+                )
+                .map(venueId => ({
+                    enquiry_id: leadToAssign.id,
+                    venue_id: venueId,
+                    assignment_status: "assigned",
+                    assignment_note: note,
+                    assigned_by: assignedBy
+                }));
+
+            if (rows.length) {
+                const { error } = await client
+                    .from("venue_enquiry_assignments")
+                    .insert(rows);
+
+                if (error) {
+                    throw error;
+                }
+            }
+
         }
 
         const createdVenueIds = [
@@ -8590,7 +8603,7 @@ async function saveVenueAssignments(options = {}) {
                 createdVenueIds.length;
 
             showToast(
-                `${parts.join(" and ")} successfully.` +
+                `${parts.join(" and ")} successfully.` + waStatus +
                 (
                     alreadyCount > 0
                         ? ` ${alreadyCount} already active.`
