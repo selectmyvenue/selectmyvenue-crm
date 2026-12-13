@@ -683,7 +683,7 @@
             </h1>
 
             <p>
-                Employee Lead Management System
+                Master CRM · Administrator sign-in
             </p>
 
         </div>
@@ -751,7 +751,7 @@
                 id="loginBtn"
                 class="login-btn"
             >
-                Login to CRM
+                Open Master CRM
             </button>
 
 
@@ -768,7 +768,7 @@
 
         <div class="login-footer">
 
-            Select My Venue · Secure Employee CRM
+            <a href="employee/index.html" style="color:#a0f3df;font-size:13px;font-weight:600;text-decoration:underline;text-underline-offset:3px">Sign in to Employee CRM →</a>
 
         </div>
 
@@ -992,7 +992,7 @@
                         await supabaseLogin.auth.signOut();
 
                         showLoginMessage(
-                            "This account is not authorized for the Staff CRM.",
+                            "Administrator access required. Use Employee CRM below for team accounts.",
                             "error"
                         );
 
@@ -1033,7 +1033,7 @@
                     false;
 
                 loginBtn.textContent =
-                    "Login to CRM";
+                    "Open Master CRM";
 
             }
 
