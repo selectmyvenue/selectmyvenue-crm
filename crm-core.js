@@ -8455,7 +8455,7 @@ async function saveVenueAssignments(options = {}) {
             "Select at least one approved and verified venue.",
             "error"
         );
-        return;
+        return {ok:false};
     }
 
     assignmentSaveInFlight = true;
