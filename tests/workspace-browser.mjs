@@ -11,14 +11,17 @@ function simulate(){
    auth:{getSession:async()=>({data}),getUser:async()=>({data}),onAuthStateChange(){}},
    realtime:{setAuth:async()=>{}},
    channel:()=>({on(){return this;},subscribe(){return this;}}),removeChannel(){},
-   from(){
-     return {select(){return this;},eq(){return this;},order(){return this;},range(){return this;},
+   from(table){
+     return {select(){return this;},eq(){return this;},order(){return this;},range(){return this;},in(){return this;},neq(){return this;},limit(){return this;},gte(){return this;},not(){return this;},is(){return this;},lt(){return this;},lte(){return this;},gt(){return this;},or(){return this;},
        single:async()=>({data:{full_name:'Agent',is_active:true,role:'agent'}}),
-       then(resolve){resolve({data:[lead],count:1});}};
+       then(resolve){resolve({data:table==='customer_enquiries'?[lead]:[],count:1});}};
    },
    async rpc(name,args){
      if(name==='smv_is_active_staff'||name==='is_crm_staff')return {data:true};
-     if(name!=='smv_team_assignment')throw Error('Unexpected request '+name);
+     if(name!=='smv_team_assignment'){
+       if(location.pathname.endsWith('/dashboard.html'))return {data:[]};
+       throw Error('Unexpected request '+name);
+     }
      if(args.p_action==='status')return {data:{scope:window.access||'own',assigned:0,all:1,new:1}};
      if(args.p_action==='matches')return {data:{lead,version:'v1',venues:[{...venue,id:'a',venue_name:'Alpha <img>'},{...venue,id:'b',venue_name:'Beta'},{...venue,id:'c',venue_name:'Gamma',capacity_max:10}]}};
      if(args.p_action==='save'){window.saved.push(args.p_input);return {data:{assigned:2}};}
@@ -48,6 +51,22 @@ export async function testWorkspaces(browser){
      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
      await page.fill('#find','billing');
      assert.equal(await page.locator('#desks a').count(),1);
+     if(width===1365){
+       const routes={
+         enquiries:'.crm-main',venues:'#venueManagementSection',plans:'#smvPlanCenterPanel',
+         matching:'#smvSmartMatchDesk',operations:'#smvLiveOperations',customer360:'#smvCustomer360',
+         partner:'#smvPartnerResponseCentre',trust:'#smvVenueTrustCentre',bi:'#smvBusinessIntelligence',quality:'#smvGrowthQualityCentre'
+       };
+       for(const [space,selector] of Object.entries(routes)){
+         await page.goto('https://smv.invalid/dashboard.html?space='+space);
+         await page.waitForFunction(()=>document.title.endsWith(' · SMV'));
+         await page.waitForSelector(selector,{state:'visible'});
+         if(space!=='enquiries')assert.equal(await page.locator('.crm-main').isVisible(),false,space+' should hide enquiries');
+         else await page.waitForSelector('#leadsTableBody tr');
+         assert.deepEqual(errors,[]);
+         console.log('PASS standalone '+space);
+       }
+     }
      await page.goto('https://smv.invalid/employee/index.html');
      await page.click('[data-match="42"]');
      assert.equal(await page.locator('.desk-option').count(),2);
