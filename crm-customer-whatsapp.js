@@ -28,8 +28,8 @@
     status.textContent = text;
     status.dataset.warning = String(warning);
   }
-  async function track(ctx, job, isTest) {
-    const prefix = isTest ? "Test •6688" : "Customer •" + ctx.mobile.slice(-4);
+  async function track(ctx, job, testCount = 0) {
+    const prefix = testCount ? `Test •6688 · ${testCount} ${testCount === 1 ? "link" : "links"}` : "Customer •" + ctx.mobile.slice(-4);
     const serial = ++ctx.serial;
     const paint = (line, warning) => {
       if (active === ctx && serial === ctx.serial) setStatus(line, warning);
@@ -100,7 +100,7 @@
     if (error) throw error;
     if (!Array.isArray(data?.created) || !Array.isArray(data?.reactivated)) throw new Error("Check assignment status before retrying.");
     if (active === ctx) consent.checked = false;
-    if (data.job_id) void track(ctx, data.job_id, false);
+    if (data.job_id) void track(ctx, data.job_id);
     else if (active === ctx) setStatus("No new profile links to send.");
     return data;
   }
@@ -109,13 +109,16 @@
     if (!ctx || test.disabled || test.hidden) return;
     const ids = [...new Set(window.smvGetAssignmentSelection?.() ||
       Array.from(document.querySelectorAll("#venueAssignmentList .venue-assignment-checkbox:checked:not(:disabled)"), el => el.value))];
-    if (ids.length !== 1) return setStatus("Select exactly one new venue for your test.", true);
-    if (!window.confirm("Send one WhatsApp test to your number ending 6688? Standard messaging charges may apply. No assignment will be saved. The customer and partner will not be contacted.")) return;
+    if (!ids.length || ids.length > 9) return setStatus("Select 1 to 9 venues for one WhatsApp test.", true);
+    const count = ids.length;
+    const links = count === 1 ? "1 venue link" : count + " venue links";
+    if (!window.confirm(`Send one WhatsApp test with ${links} to your number ending 6688?\n\nNo assignment will be saved. Only you will receive this message. Standard messaging charges may apply.`)) return;
+    setStatus("Preparing test · " + links);
     test.disabled = true;
     try {
-      const {data, error} = await ctx.db.rpc("smv_test_customer_wa", {p_venue: ids[0]});
+      const {data, error} = await ctx.db.rpc("smv_test_customer_wa_batch", {p_venues: ids});
       if (error || !data) throw error || new Error("Check your WhatsApp before retrying.");
-      await track(ctx, data, true);
+      await track(ctx, data, count);
     } catch (e) {
       if (ctx === active) setStatus(e?.message || "Test status unavailable. Check before retrying.", true);
     } finally {
