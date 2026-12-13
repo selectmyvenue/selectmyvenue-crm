@@ -35,6 +35,7 @@ export async function testWorkspaces(browser){
    const page=await browser.newPage({viewport:{width,height:844}});
    page.setDefaultTimeout(6500);
    const errors=[];
+   page.on('pageerror',e=>console.error('Runtime issue',e.message));
    page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/*',async route=>{
      const url=new URL(route.request().url());
@@ -58,7 +59,9 @@ export async function testWorkspaces(browser){
          partner:'#smvPartnerResponseCentre',trust:'#smvVenueTrustCentre',bi:'#smvBusinessIntelligence',quality:'#smvGrowthQualityCentre'
        };
        for(const [space,selector] of Object.entries(routes)){
-         await page.goto('https://smv.invalid/dashboard.html?space='+space);
+         console.log('Opening '+space);
+         await page.goto('https://smv.invalid/dashboard.html?space='+space,{waitUntil:'domcontentloaded'});
+         await page.waitForLoadState('load');
          await page.waitForFunction(()=>document.title.endsWith(' · SMV'));
          await page.waitForSelector(selector,{state:'visible'});
          if(space!=='enquiries')assert.equal(await page.locator('.crm-main').isVisible(),false,space+' should hide enquiries');
