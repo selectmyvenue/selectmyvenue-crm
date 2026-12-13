@@ -2,7 +2,7 @@
 window.startEmployeeIntegration=async function(client){
  if(window.smvEmployeeIntegrationStarted)return;window.smvEmployeeIntegrationStarted=true;
  const controls=document.querySelector('.crm-header-actions'),state=document.createElement('span');
- const link=document.createElement('a');link.href='employees.html';link.className='account-password-btn';link.textContent='Employees';controls?.prepend(link);state.style.cssText='font-size:11px;color:#087f74';state.textContent='Connecting live updates…';controls?.prepend(state);
+ const link=document.createElement('a');link.href='employees.html';link.target='_blank';link.rel='noopener';link.className='account-password-btn';link.textContent='Employees';controls?.prepend(link);state.style.cssText='font-size:11px;color:#087f74';state.textContent='Connecting live updates…';controls?.prepend(state);
  let pending=false,timer,loading=false,connected=false,lastSync=0;
  const editing=()=>!!document.querySelector('#leadModal:not([hidden]),#addEnquiryModal:not([hidden]),.editing,.crm-floating-overlay,#venueModal:not([hidden]),#venueAssignmentModal:not([hidden]),#smvVenueHistoryModal:not([hidden])');
  function showState(){state.textContent=!navigator.onLine?'Offline · showing saved workspace':pending&&editing()?'Updates waiting · finish editing':loading?'Syncing leads…':connected?'● Live lead updates':'Reconnecting · automatic refresh';}
@@ -13,6 +13,17 @@ window.startEmployeeIntegration=async function(client){
 
 (function(){
  let installed=false,assignedMode=false,selectedNow=new Set(),selectionLeadId='',smvSelectionTouched=false;const clean=v=>v==null?'':String(v).trim(),norm=v=>clean(v).toLowerCase();
+ // Expose only read-only matching operations; no assignment or geocode writes.
+ window.SMVMatchingEngine=Object.freeze({
+   score:(lead,venue)=>smartMatch(venue,lead),
+   tier:smvMatchTier,
+   rank:(lead,venues)=>venues.map(v=>({v,m:smartMatch(v,lead)})).sort(smvCompareMatches),
+   readiness:(lead,venue)=>smvReadiness(venue,lead),
+   requirements:smvLeadSpec,
+   completeness:smvCompleteness,
+   criticalMissing:smvCriticalMissing
+ });
+ if(document.body?.classList?.contains('employee-page'))return;
  function leads(){try{return Array.isArray(allLeads)?allLeads:[];}catch(_){return[];}}
  function assignments(){try{return Array.isArray(allVenueAssignments)?allVenueAssignments:[];}catch(_){return[];}}
  function assignedIds(){return new Set(assignments().filter(a=>norm(a.assignment_status)!=='cancelled').map(a=>String(a.enquiry_id)));}
@@ -87,7 +98,8 @@ window.startEmployeeIntegration=async function(client){
  }
  function count(key){if(key==='all')return leads().length;if(key==='assigned')return assignedIds().size;return leads().filter(l=>norm(l.status)===key).length;}
  function standardFilter(key){assignedMode=false;const s=document.getElementById('statusFilter');if(s){s.value=key==='all'?'all':key;s.dispatchEvent(new Event('change',{bubbles:true}));}try{applyFilters();}catch(_){}}
- function assignedFilter(){assignedMode=true;const ids=assignedIds();try{filteredLeads=leads().filter(l=>ids.has(String(l.id)));renderLeads();}catch(_){document.querySelectorAll('#leadsTableBody tr[data-lead-id]').forEach(r=>r.hidden=!ids.has(String(r.dataset.leadId)));}}
+ window.smvAssignedFilterIds=()=>assignedMode?assignedIds():null;
+ function assignedFilter(){standardFilter('all');assignedMode=true;applyFilters();}
  function renderCards(){const b=document.getElementById('leadWorkViews');if(!b)return;const defs=[['all','All leads'],['new','New leads'],['interested','Interested'],['converted','Call Back'],['follow-up','Follow-up'],['not-pick','No Pick'],['assigned','Assigned']];b.innerHTML=defs.map(([k,l])=>`<button type="button" data-simple-status="${k}" aria-pressed="${k==='all'}"><span>${l}</span><strong>${count(k)}</strong></button>`).join('');b.querySelectorAll('button').forEach(btn=>btn.onclick=()=>{b.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed','false'));btn.setAttribute('aria-pressed','true');btn.dataset.simpleStatus==='assigned'?assignedFilter():standardFilter(btn.dataset.simpleStatus);});}
  function refreshCards(){document.querySelectorAll('#leadWorkViews [data-simple-status]').forEach(b=>{const n=b.querySelector('strong');if(n)n.textContent=count(b.dataset.simpleStatus);});}
  function smvText(v){return clean(v).toLowerCase();}
@@ -532,20 +544,24 @@ window.startEmployeeIntegration=async function(client){
  const locationOptions=Array.isArray(spec.locationOptions)&&spec.locationOptions.length?spec.locationOptions:[{text:spec.location||'',source:'primary'}];
  const primaryOption=locationOptions.find(x=>x.source==='primary')||locationOptions[0];
  const primaryLocation=clean(primaryOption?.text);
- const leadRegion=smvRegion(primaryLocation);
+ const leadRegion=smvRegion(primaryLocation)||smvRegion(l?.preferred_area)||smvRegion(l?.preferred_city)||smvRegion(l?.location);
  const venueLocation=smvText([v.venue_name,v.city,v.area,v.address].filter(Boolean).join(" "));
- const venueRegion=smvRegion(venueLocation);
+ const venueRegion=smvRegion(v.city)||smvRegion(venueLocation);
  const optionRegions=locationOptions.map(x=>smvRegion(x.text)).filter(Boolean);
- const sameRegion=!!venueRegion&&optionRegions.includes(venueRegion);
+ const sameRegion=!!venueRegion&&(leadRegion===venueRegion||optionRegions.includes(venueRegion));
  const venueLocationTokens=new Set(smvLocationTokens(venueLocation));
  const explicitArea=!!clean(l?.preferred_area)&&!smvIsBroadLocation(clean(l?.preferred_area));
- const specificArea=explicitArea||locationOptions.length>0;
- const matchedLocationOption=locationOptions.find(x=>smvLocationMatch(x.text,venueLocation));
+ const specificArea=explicitArea||locationOptions.some(o=>smvLocationTokens(o.text).length>0);
+ // A city suffix (or repeated city in the notes) cannot substitute for a requested locality.
+ const matchedLocationOption=locationOptions.find(o=>{
+   const region=smvRegion(o.text)||leadRegion;
+   if(region&&region!=='delhi ncr'&&venueRegion&&region!==venueRegion)return false;
+   if(specificArea&&smvIsBroadLocation(o.text)&&(region===leadRegion||region==='delhi ncr'))return false;
+   return smvLocationMatch(o.text,venueLocation);
+ });
  const locationMatch=!!matchedLocationOption;
- const areaMatch=explicitArea
-   ?smvLocationTokens(clean(l?.preferred_area)).length>0&&smvLocationMatch(l.preferred_area,venueLocation)
-   :locationOptions.some(x=>smvLocationTokens(x.text).length>0&&smvLocationMatch(x.text,venueLocation));
- const venueNameMatch=!!clean(l?.preferred_area)&&smvText(v.venue_name).replace(/[^a-z0-9]+/g,' ').trim()===smvText(l.preferred_area).replace(/[^a-z0-9]+/g,' ').trim();
+ const areaMatch=locationMatch&&smvLocationTokens(matchedLocationOption.text).length>0;
+ const venueNameMatch=locationMatch&&!!clean(l?.preferred_area)&&smvText(v.venue_name).replace(/[^a-z0-9]+/g,' ').trim()===smvText(l.preferred_area).replace(/[^a-z0-9]+/g,' ').trim();
  const leadPoint=smvLeadPoint(l),venuePoint=smvVenuePoint(v),road=smvRoadFor(v,l),directKm=smvDistanceKm(leadPoint,venuePoint);
  const optionPoints=Object.entries(l?.__smvLocationOptionPoints||{}).map(([key,p])=>({key,...p})).filter(x=>x&&Number.isFinite(Number(x.lat))&&Number.isFinite(Number(x.lon)));
  const optionDistances=venuePoint?optionPoints.map(p=>({key:p.key,km:smvDistanceKm(p,venuePoint)})).filter(x=>x.km!==null):[];
@@ -575,7 +591,7 @@ window.startEmployeeIntegration=async function(client){
  const optionLabel=nearestOption?.key?smvPretty(nearestOption.key):'requested location';
  const nearbyLabel=nearby15?'Nearby area':nearby25?'Nearby NCR':'Regional alternative';
  let locationOk=locationMatch||nearby25;
- let crossRegion=!!leadRegion&&!!venueRegion&&leadRegion!=="delhi ncr"&&!locationMatch&&!nearby25;
+ let crossRegion=regionMismatch&&!sameRegion&&!locationMatch&&!nearby25;
  if(crossRegion&&nearby35){crossRegion=false;locationOk=true;}
  if(locationOptions.length){
    criteria++;
@@ -608,23 +624,23 @@ window.startEmployeeIntegration=async function(client){
 
 const capMin=Number(v.capacity_min)||0,capMax=Number(v.capacity_max)||0,hasCapacity=capMax>0,capacityOk=hasCapacity&&(!capMin||spec.guests>=capMin)&&spec.guests<=capMax;test(20,!!spec.guests,hasCapacity,capacityOk,"Capacity",true);if(spec.guests&&capMin>0&&spec.guests<capMin&&!hasCapacity){hardFail=true;warnings.push('Capacity below listed minimum');}const wanted=spec.venueType,actual=smvText(v.venue_type),wantedType=smvVenueTypeFamily(wanted),actualType=smvVenueTypeFamily(actual),typeMatch=!!wantedType&&!!actualType&&(wantedType===actualType||wanted.includes(actual)||actual.includes(wanted));test(10,!!wanted,!!actual,typeMatch,"Venue type");const effectiveBudget=spec.budget>0?spec.budget:(spec.totalBudget>0&&spec.guests>0?spec.totalBudget/spec.guests:0);
 const pmin=Number(v.price_min_per_person)||Number(v.budget_min)||0;
-if(effectiveBudget>0){criteria++;relevantWeight+=15;if(!pmin)warnings.push("Price unknown");else{knownWeight+=15;max+=15;if(pmin<=effectiveBudget){score+=15;reasons.push(spec.budget>0?"Budget":"Budget ≈ total budget ÷ guests");}else{const over=Math.round((pmin-effectiveBudget)/Math.max(effectiveBudget,1)*100);if(over<=15){score+=9;warnings.push("Budget slightly higher ("+over+"%)");}else{warnings.push("Budget exceeds by "+over+"%");hardFail=true;}}}}const hasRoomData=(v.room_count!==null&&v.room_count!==undefined&&String(v.room_count).trim()!==''&&Number.isFinite(Number(v.room_count)))||v.rooms_available===false;test(10,!!spec.rooms,hasRoomData,v.rooms_available!==false&&Number(v.room_count)>=spec.rooms,"Rooms",true);test(6,!!spec.parking,v.parking_available!==null&&v.parking_available!==undefined,v.parking_available===true,"Parking");const explicitFood=!!smvText(l?.food_preference)||spec.inferred.veg!==undefined||spec.inferred.nonveg!==undefined;test(5,!!spec.veg,v.food_veg!==null&&v.food_veg!==undefined||foodSupport.veg,foodSupport.veg,"Veg food",explicitFood,true);test(5,!!spec.nonveg,v.food_non_veg!==null&&v.food_non_veg!==undefined||foodSupport.nonveg,foodSupport.nonveg,"Non-veg food",explicitFood,true);test(4,!!spec.lawn,v.outdoor_available!==null&&v.outdoor_available!==undefined||/(lawn|outdoor|farmhouse|farm house|open area)/.test(blob),v.outdoor_available===true||/(lawn|outdoor|farmhouse|farm house|open area)/.test(blob),"Outdoor/Lawn");test(4,!!spec.indoor,v.indoor_available!==null&&v.indoor_available!==undefined||/(indoor|banquet|hall|ballroom)/.test(blob),v.indoor_available===true||/(indoor|banquet|hall|ballroom)/.test(blob),"Indoor");const supported=(Array.isArray(v.event_types)?v.event_types:clean(v.event_types).split(/[,;|]/)).map(smvEventFamily).filter(Boolean),event=smvEventFamily(spec.occasion);if(event&&event!=='other'){const known=supported.length>0;test(8,true,known,supported.includes(event)||supported.includes('all')||supported.includes('all occasions'),"Event type",true);}const dataConfidence=relevantWeight?Math.round(knownWeight/relevantWeight*100):0,rawScore=max?Math.round(score/max*100):0;let scorePct=hardFail?0:Math.round(rawScore*(dataConfidence/100));if(!hardFail&&specificArea&&!areaMatch&&distanceKm===null&&sameRegion)scorePct=Math.min(scorePct,69);const brief=smvCompleteness(l),criticalMissing=smvCriticalMissing(l,spec);if(criticalMissing.length&&!hardFail){scorePct=Math.min(scorePct,69);warnings.push('Customer brief incomplete: '+criticalMissing.join(', '));}const insufficient=criteria<2||relevantWeight===0;return{score:insufficient?0:scorePct,rawScore,dataConfidence,briefCompleteness:brief.percent,criticalMissing,criteria,insufficient,hardFail,reasons,warnings:[...new Set(warnings)],spec,areaMatch,specificArea,locationMatch,sameRegion,regionMismatch,locationPriority:exactLocationPriority,distanceKm,distanceMode,roadMinutes:road?.min??null};}
+if(effectiveBudget>0){criteria++;relevantWeight+=15;if(!pmin)warnings.push("Price unknown");else{knownWeight+=15;max+=15;if(pmin<=effectiveBudget){score+=15;reasons.push(spec.budget>0?"Budget":"Budget ≈ total budget ÷ guests");}else{const over=Math.round((pmin-effectiveBudget)/Math.max(effectiveBudget,1)*100);if(pmin<=effectiveBudget*1.15+1e-8){score+=9;warnings.push("Budget slightly higher ("+over+"%)");}else{warnings.push("Budget exceeds by "+over+"%");hardFail=true;}}}}const hasRoomData=(v.room_count!==null&&v.room_count!==undefined&&String(v.room_count).trim()!==''&&Number.isFinite(Number(v.room_count)))||v.rooms_available===false;test(10,!!spec.rooms,hasRoomData,v.rooms_available!==false&&Number(v.room_count)>=spec.rooms,"Rooms",true);test(6,!!spec.parking,v.parking_available!==null&&v.parking_available!==undefined,v.parking_available===true,"Parking");const explicitFood=!!smvText(l?.food_preference)||spec.inferred.veg!==undefined||spec.inferred.nonveg!==undefined;test(5,!!spec.veg,v.food_veg!==null&&v.food_veg!==undefined||foodSupport.veg,foodSupport.veg,"Veg food",explicitFood,true);test(5,!!spec.nonveg,v.food_non_veg!==null&&v.food_non_veg!==undefined||foodSupport.nonveg,foodSupport.nonveg,"Non-veg food",explicitFood,true);test(4,!!spec.lawn,v.outdoor_available!==null&&v.outdoor_available!==undefined||/(lawn|outdoor|farmhouse|farm house|open area)/.test(blob),v.outdoor_available===true||(v.outdoor_available==null&&/(lawn|outdoor|farmhouse|farm house|open area)/.test(blob)),"Outdoor/Lawn");test(4,!!spec.indoor,v.indoor_available!==null&&v.indoor_available!==undefined||/(indoor|banquet|hall|ballroom)/.test(blob),v.indoor_available===true||(v.indoor_available==null&&/(indoor|banquet|hall|ballroom)/.test(blob)),"Indoor");const supported=(Array.isArray(v.event_types)?v.event_types:clean(v.event_types).split(/[,;|]/)).map(smvEventFamily).filter(Boolean),event=smvEventFamily(spec.occasion);if(event&&event!=='other'){const known=supported.length>0;test(8,true,known,supported.includes(event)||supported.includes('all')||supported.includes('all occasions'),"Event type",true);}const dataConfidence=relevantWeight?Math.round(knownWeight/relevantWeight*100):0,rawScore=max?Math.round(score/max*100):0;let scorePct=hardFail?0:Math.round(rawScore*(dataConfidence/100));if(!hardFail&&specificArea&&!areaMatch&&distanceKm===null&&sameRegion)scorePct=Math.min(scorePct,69);const brief=smvCompleteness(l),criticalMissing=smvCriticalMissing(l,spec);if(criticalMissing.length&&!hardFail){scorePct=Math.min(scorePct,69);warnings.push('Customer brief incomplete: '+criticalMissing.join(', '));}const insufficient=criteria<2||relevantWeight===0;return{score:insufficient?0:scorePct,rawScore,dataConfidence,briefCompleteness:brief.percent,criticalMissing,criteria,insufficient,hardFail,reasons,warnings:[...new Set(warnings)],spec,areaMatch,specificArea,locationMatch,sameRegion,regionMismatch,locationPriority:exactLocationPriority,distanceKm,distanceMode,roadMinutes:road?.min??null};}
  function smvCompareMatches(a,b){const ad=a.m.distanceKm,bd=b.m.distanceKm;return Number(a.m.hardFail)-Number(b.m.hardFail)||Number(b.m.locationPriority||0)-Number(a.m.locationPriority||0)||b.m.score-a.m.score||((ad===null)-(bd===null))||((ad??9999)-(bd??9999))||(a.m.spec.rooms ? Number(b.m.reasons.includes("Rooms"))-Number(a.m.reasons.includes("Rooms")) : 0)||clean(a.v.venue_name).localeCompare(clean(b.v.venue_name));}
  // One definition of a reliable match is shared by the assistant and assignment view.
  function smvCriticalMissing(l,s=smvLeadSpec(l)){const missing=[];if(!clean(s.location))missing.push('Location');if(!(s.guests>0))missing.push('Guests');if(!clean(l?.event_date)||!Number.isFinite(Date.parse(l.event_date)))missing.push('Event date');if(!clean(s.occasion)||['other','unknown','not provided'].includes(smvEventFamily(s.occasion)))missing.push('Event type');if(!(s.budget>0||s.totalBudget>0))missing.push('Budget');if(!(s.veg||s.nonveg))missing.push('Food');return missing;}
  function smvMatchTier(m) {
-   if(m.insufficient)return 'requirements';
    if(m.hardFail)return 'excluded';
+   if(m.insufficient)return 'requirements';
    if(m.dataConfidence<45)return 'incomplete';
    if(m.criticalMissing?.length)return m.score>=50?'possible':'requirements';
    // A different city/region can be shown as a nearby NCR alternative,
    // but it must never appear as a "Best Match" for a city-specific lead.
    if(m.regionMismatch&&!m.locationMatch&&!m.sameRegion)return m.distanceKm!==null&&m.distanceKm<=35?'possible':'low';
-   if(m.score>=72&&m.dataConfidence>=65&&!m.warnings.some(w=>/mismatch|exceeds/i.test(w)))return 'strong';
+   if(m.score>=72&&m.dataConfidence>=65&&!m.warnings.some(w=>/mismatch|exceeds|unknown|slightly higher/i.test(w)))return 'strong';
    return m.score>=50?'possible':'low';
  }
  function smvShortlist(lead,venues,assigned) {
-   if(!lead||['booked','converted','closed','lost','cancelled','not interested'].includes(norm(lead.status).replace(/[-_]+/g,' ')))return [];
+   if(!lead||lead.call_outcome==='Wrong Number'||String(lead.event_date||'').slice(0,10)<new Date(Date.now()+19800000).toISOString().slice(0,10)||['booked','closed','lost','cancelled','not interested'].includes(norm(lead.status).replace(/[-_]+/g,' ')))return [];
    const spec=smvLeadSpec(lead);if(smvCriticalMissing(lead,spec).length)return [];
    const remaining=Math.max(0,2-assigned.size);if(!remaining)return[];
    const isTestLikeVenue=v=>/\btest\b|\bdummy\b|\bsample\b/i.test(smvText(v?.venue_name));
@@ -636,9 +652,9 @@ if(effectiveBudget>0){criteria++;relevantWeight+=15;if(!pmin)warnings.push("Pric
      .filter(x=>!spec.veg||smvVenueFoodSupport(x.v,'').veg)
      .filter(x=>!spec.nonveg||smvVenueFoodSupport(x.v,'').nonveg)
      .filter(x=>!(spec.budget>0||spec.totalBudget>0)||Number(x.v.price_min_per_person||x.v.budget_min)>0)
-     .filter(x=>{const preferred=clean(lead.preferred_area);if(!preferred||smvIsBroadLocation(preferred))return x.m.locationMatch||x.m.sameRegion;const locality=smvText(preferred.replace(/\b(delhi ncr|new delhi|delhi|gurgaon|gurugram|manesar|noida|greater noida|faridabad|ghaziabad)\b/gi,' '));const venueText=smvText([x.v.area,x.v.address,x.v.address_line,x.v.venue_name,x.v.location].filter(Boolean).join(' '));return !!locality&&venueText.includes(locality)})
+     .filter(x=>x.m.locationMatch&&!x.m.regionMismatch)
      .sort(smvCompareMatches);
-   const reliable=rows.filter(x=>['strong','possible'].includes(smvMatchTier(x.m))&&!x.m.warnings.some(w=>/\b(?:Parking|Outdoor\/Lawn|Indoor|Venue type) (?:unknown|mismatch)\b/i.test(w)));
+   const reliable=rows.filter(x=>smvMatchTier(x.m)==='strong'&&!x.m.warnings.some(w=>/\b(?:Parking|Outdoor\/Lawn|Indoor|Venue type) (?:unknown|mismatch)\b/i.test(w)));
    /*
       Automatic assignment must never silently choose a Low/Incomplete match.
       When nothing reaches the reliable threshold, leave selection empty and
@@ -807,7 +823,11 @@ if(effectiveBudget>0){criteria++;relevantWeight+=15;if(!pmin)warnings.push("Pric
    b.title=n===0?'Select a Best Match or another venue first.':(smvSelectionTouched?'Assign the venues you selected.':'Assign the AI-recommended venue selection.');
    b.textContent=n===0?'Select Venue':(smvSelectionTouched?('Assign '+n+' Selected Venue'+(n===1?'':'s')):('Assign '+n+' Recommended Venue'+(n===1?'':'s')));
  }
- function renderAssignmentSummary(){resetSelectionForLead();const wrap=ensureAssignmentSummary();if(!wrap)return;const already=assignedVenueSet();[...already].forEach(id=>selectedNow.delete(id));const assignedBox=wrap.querySelector('#smvAlreadyAssigned'),selectedBox=wrap.querySelector('#smvSelectedNow');const chips=(ids,removable)=>ids.map(id=>{const v=venueRowById(id),name=clean(v?.venue_name)||'Venue',loc=[v?.area,v?.city].filter(Boolean).join(', ');return `<span class="smv-venue-chip ${removable?'smv-selected-chip':'smv-assigned-chip'}" data-venue-id="${escapeHTML(id)}"><b>${escapeHTML(name)}</b>${loc?` <small>· ${escapeHTML(loc)}</small>`:''}${removable?'<button type="button" class="smv-chip-remove" aria-label="Remove selection">×</button>':'<button type="button" class="smv-unassign-btn" aria-label="Unassign venue">Unassign</button>'}</span>`;}).join('');assignedBox.innerHTML=`<div class="smv-summary-title">Already Assigned <strong>${already.size}</strong></div><div class="smv-chip-row">${already.size?chips([...already],false):'<span class="smv-summary-empty">No venue assigned yet.</span>'}</div>`;selectedBox.innerHTML=`<div class="smv-summary-title">Selected Now <strong>${selectedNow.size}</strong>${selectedNow.size&&!smvSelectionTouched?'<span class="smv-auto-badge">SMART SHORTLIST</span>':''}</div><div class="smv-chip-row">${selectedNow.size?chips([...selectedNow],true):'<span class="smv-summary-empty">No new venue selected. Complete missing requirements or review alternatives below.</span>'}</div>`;refreshAssignmentActionUi();}
+ function renderAssignmentSummary(){resetSelectionForLead();const wrap=ensureAssignmentSummary();if(!wrap)return;const already=assignedVenueSet();[...already].forEach(id=>selectedNow.delete(id));const assignedBox=wrap.querySelector('#smvAlreadyAssigned'),selectedBox=wrap.querySelector('#smvSelectedNow');const chips=(ids,removable)=>ids.map(id=>{const v=venueRowById(id),name=clean(v?.venue_name)||'Venue',loc=[v?.area,v?.city].filter(Boolean).join(', ');return `<span class="smv-venue-chip ${removable?'smv-selected-chip':'smv-assigned-chip'}" data-venue-id="${escapeHTML(id)}"><b>${escapeHTML(name)}</b>${loc?` <small>· ${escapeHTML(loc)}</small>`:''}${removable?'<button type="button" class="smv-chip-remove" aria-label="Remove selection">×</button>':'<button type="button" class="smv-unassign-btn" aria-label="Unassign venue">Unassign</button>'}</span>`;}).join('');assignedBox.innerHTML=`<div class="smv-summary-title">Already Assigned <strong>${already.size}</strong></div><div class="smv-chip-row">${already.size?chips([...already],false):'<span class="smv-summary-empty">No venue assigned yet.</span>'}</div>`;selectedBox.innerHTML=`<div class="smv-summary-title">Selected Now <strong>${selectedNow.size}</strong>${selectedNow.size&&!smvSelectionTouched?'<span class="smv-auto-badge">SMART SHORTLIST</span>':''}</div><div class="smv-chip-row">${selectedNow.size?chips([...selectedNow],true):'<span class="smv-summary-empty">No new venue selected. Complete missing requirements or review alternatives below.</span>'}</div>`;if(selectedNow.size&&window.SMVReview){
+    const compare=document.createElement('button');compare.type='button';compare.className='smv-compare';compare.textContent='Compare & review';
+    compare.onclick=()=>window.SMVReview(currentAssignmentLead(),[...selectedNow].map(venueRowById).filter(Boolean));
+    selectedBox.querySelector('.smv-summary-title').append(compare);
+   }refreshAssignmentActionUi();}
  function activeAssignment(venueId){const l=currentAssignmentLead();if(!l)return null;return assignments().find(a=>String(a.enquiry_id)===String(l.id)&&String(a.venue_id)===String(venueId)&&norm(a.assignment_status)!=='cancelled')||null;}
  async function unassignVenue(venueId,button){const l=currentAssignmentLead(),a=activeAssignment(venueId),v=venueRowById(venueId);if(!l||!a)return;const name=clean(v?.venue_name)||'this venue';if(!window.confirm('Unassign '+name+' from this customer enquiry?'))return;const db=typeof getSupabaseClient==='function'?getSupabaseClient():null;if(!db){alert('CRM connection is not ready. Please refresh and try again.');return;}const old=button?.textContent;if(button){button.disabled=true;button.textContent='Removing…';}try{const {data,error}=await db.from('venue_enquiry_assignments').update({assignment_status:'cancelled'}).eq('id',a.id).select('*').single();if(error)throw error;const local=assignments().find(x=>String(x.id)===String(a.id));if(local)Object.assign(local,data||{assignment_status:'cancelled'});renderAssignmentSummary();try{renderAssignmentVenues();}catch(_){}refreshCards();try{if(assignedMode)assignedFilter();}catch(_){} }catch(e){console.error('Unassign venue error',e);alert(e?.message||'Unable to unassign this venue. No assignment was changed.');}finally{if(button&&button.isConnected){button.disabled=false;button.textContent=old||'Unassign';}}}
  function installVenueAssistant(){const modal=document.getElementById('leadModal');if(!modal||document.getElementById('smvVenueAssistant'))return;const host=document.getElementById('smvAutomationTools')||modal.querySelector('.detail-section-title');if(!host)return;const box=document.createElement('div');box.id='smvVenueAssistant';box.className='smv-venue-assistant';box.innerHTML='<div class="smv-assistant-head"><div><b>Venue Assistant</b><small>Best matches from current details</small></div><button type="button" id="smvAssistantViewAll">View All Matches</button></div><div id="smvAssistantQuality"></div><div id="smvAssistantBody"><span class="smv-summary-empty">Open a customer enquiry to see recommendations.</span></div>';host.insertAdjacentElement('afterend',box);box.querySelector('#smvAssistantViewAll').onclick=()=>{const l=(()=>{try{return currentLead}catch(_){return null}})();if(l)openVenueAssignmentModal(l.id);};}
@@ -1116,16 +1136,7 @@ renderAssignmentSummary();};}catch(e){console.warn('Assignment renderer could no
 @media(max-width:900px){.smv-brief-line{flex-wrap:wrap!important}.smv-brief-fields{order:3;width:100%!important;overflow-x:auto!important}.smv-brief-customer{min-width:0!important;flex:1!important}}
 @media(max-width:600px){.smv-brief-fields{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}.smv-brief-fields>span{min-width:0!important}.smv-brief-actions{margin-left:auto!important}.smv-brief-missing{font-size:9px!important}}
 `;document.head.appendChild(s);}
- // Expose only read-only matching operations; no assignment or geocode writes.
- window.SMVMatchingEngine=Object.freeze({
-   score:(lead,venue)=>smartMatch(venue,lead),
-   tier:smvMatchTier,
-   rank:(lead,venues)=>venues.map(v=>({v,m:smartMatch(v,lead)})).sort(smvCompareMatches),
-   readiness:(lead,venue)=>smvReadiness(venue,lead),
-   requirements:smvLeadSpec,
-   completeness:smvCompleteness,
-   criticalMissing:smvCriticalMissing
- });
+ window.smvSelectionForLead=id=>String(id)===selectionLeadId?[...selectedNow]:[];
  window.smvGetAssignmentSelection=()=>[...selectedNow];
  window.smvAssignmentSelectionTouched=()=>smvSelectionTouched;
  window.smvRemoveAssignmentSelection=id=>{selectedNow.delete(String(id));smvSelectionTouched=true;try{renderAssignmentSummary();}catch(_){}};
@@ -1139,5 +1150,5 @@ renderAssignmentSummary();};}catch(e){console.warn('Assignment renderer could no
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){installWhatsAppAssignment(false);rearmWhatsAppAssignment();}});
 })();
 
-(function(){const KEY='smvVenueDraftV1';let timer,restoring=false;const modal=()=>document.getElementById('venueModal'),form=()=>document.getElementById('venueForm')||modal()?.querySelector('form');function save(){if(restoring||!modal()||modal().hidden)return;const d={};form()?.querySelectorAll('input:not([type=file]),select,textarea').forEach(e=>{if(!e.id&&!e.name)return;d[e.id||e.name]=(e.type==='checkbox'||e.type==='radio')?e.checked:e.value;});try{localStorage.setItem(KEY,JSON.stringify(d));}catch(_){}}function restore(){let d;try{d=JSON.parse(localStorage.getItem(KEY)||'null');}catch(_){}if(!d||document.getElementById('venueId')?.value)return;restoring=true;Object.entries(d).forEach(([k,v])=>{const e=document.getElementById(k);if(!e)return;if(e.type==='checkbox'||e.type==='radio')e.checked=!!v;else if(!e.value)e.value=v;});restoring=false;}document.addEventListener('input',e=>{if(e.target.closest?.('#venueModal')){clearTimeout(timer);timer=setTimeout(save,350);}},true);document.addEventListener('change',e=>{if(e.target.closest?.('#venueModal'))save();},true);document.addEventListener('click',e=>{const m=modal();if(!m||m.hidden)return;if(e.target===m){e.preventDefault();e.stopImmediatePropagation();}},true);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal()&&!modal().hidden){e.preventDefault();e.stopImmediatePropagation();}},true);const watch=()=>{const m=modal();if(m)new MutationObserver(()=>{if(!m.hidden)setTimeout(restore,50);}).observe(m,{attributes:true,attributeFilter:['hidden']});};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',watch):watch();window.addEventListener('beforeunload',save);
+(function(){if(document.body?.classList?.contains('employee-page'))return;const KEY='smvVenueDraftV1';let timer,restoring=false;const modal=()=>document.getElementById('venueModal'),form=()=>document.getElementById('venueForm')||modal()?.querySelector('form');function save(){if(restoring||!modal()||modal().hidden)return;const d={};form()?.querySelectorAll('input:not([type=file]),select,textarea').forEach(e=>{if(!e.id&&!e.name)return;d[e.id||e.name]=(e.type==='checkbox'||e.type==='radio')?e.checked:e.value;});try{localStorage.setItem(KEY,JSON.stringify(d));}catch(_){}}function restore(){let d;try{d=JSON.parse(localStorage.getItem(KEY)||'null');}catch(_){}if(!d||document.getElementById('venueId')?.value)return;restoring=true;Object.entries(d).forEach(([k,v])=>{const e=document.getElementById(k);if(!e)return;if(e.type==='checkbox'||e.type==='radio')e.checked=!!v;else if(!e.value)e.value=v;});restoring=false;}document.addEventListener('input',e=>{if(e.target.closest?.('#venueModal')){clearTimeout(timer);timer=setTimeout(save,350);}},true);document.addEventListener('change',e=>{if(e.target.closest?.('#venueModal'))save();},true);document.addEventListener('click',e=>{const m=modal();if(!m||m.hidden)return;if(e.target===m){e.preventDefault();e.stopImmediatePropagation();}},true);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal()&&!modal().hidden){e.preventDefault();e.stopImmediatePropagation();}},true);const watch=()=>{const m=modal();if(m)new MutationObserver(()=>{if(!m.hidden)setTimeout(restore,50);}).observe(m,{attributes:true,attributeFilter:['hidden']});};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',watch):watch();window.addEventListener('beforeunload',save);
 })();

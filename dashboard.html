@@ -85,7 +85,7 @@
     ====================================================== -->
 
     <script
-        src="crm.js?v=20261213-customer-wa-auto-1"
+        src="crm.js?v=20261214-desk"
         defer
     ></script>
 <script defer src="smv-enterprise-assignment-center.js?v=20261110-enterprise-v2"></script>
@@ -95,7 +95,7 @@
 
     <script defer src="venue-media-manager.js?v=20261001-gallery-upload-fix-2"></script>
 
-    <script defer src="crm-employee-integration.js?v=20261213-customer-wa-auto-1"></script>
+    <script defer src="crm-employee-integration.js?v=20261214-desk"></script>
     <script defer src="smv-business-os.js?v=20261211-premium-4"></script>
     <script defer src="smv-business-intelligence.js?v=20261107-bi-1"></script>
     <script defer src="smv-growth-quality-centre.js?v=20261109-gq-1"></script>
@@ -258,7 +258,17 @@
         }
     </style>
     <script defer src="crm-customer-whatsapp.js?v=20261214-wa-multi-1"></script>
-</head>
+<link rel="stylesheet" href="smv-desk.css?v=20261214">
+<script defer src="workspaces.js?v=20261214"></script>
+<script defer src="smv-review.js?v=20261214"></script>
+<style>
+#smvSpaceLink{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border:1px solid #9ac9c0;color:#07584e;background:#e4f5ef;border-radius:9px}
+#smvSpaceLink:hover{background:#cdeee6}
+#smvLeadQueue{padding:4px 8px;border-radius:7px;border:1px solid #b3d0d5;background:white;color:#1b4759;font-size:12px;max-width:190px}
+.lead-pagination:has(#smvLeadQueue){display:flex!important;align-items:center;gap:8px;flex-wrap:wrap}
+#venueManagementSection .venue-toolbar:not([hidden]){display:grid!important;grid-template-columns:minmax(210px,1.6fr) repeat(4,minmax(135px,1fr))!important}
+@media(max-width:960px){#venueManagementSection .venue-toolbar:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))!important}#venueSearchInput{grid-column:1/-1}}
+</style></head>
 
 
 <!-- Stage 7B.3: Final Action + Comment Polish -->
@@ -333,7 +343,7 @@
 </script>
 
             <div class="crm-brand-text">
-                <strong>CRM</strong>
+                <a id="smvSpaceLink" href="workspaces.html" target="_blank" rel="noopener" title="Open all workspaces in a new tab" aria-label="Workspaces"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M1 1h7v7H1zM10 1h7v7h-7zM1 10h7v7H1zM10 10h7v7h-7z"/></svg></a>
             </div>
 
         </div>
@@ -496,6 +506,11 @@
                 <option value="rejected">Rejected</option>
             </select>
 
+            <select id="venueGapFilter" class="venue-filter-select" aria-label="Venue details to check">
+                <option value="all">All profile details</option><option value="price">Missing price</option>
+                <option value="capacity">Check capacity</option><option value="map">Missing coordinates</option>
+                <option value="event">Missing events</option><option value="food">Check food options</option>
+            </select>
             <select id="venuePlanFilter" class="venue-filter-select">
                 <option value="all">All Plans</option>
                 <option value="launch_trial">Launch Trial</option>
@@ -877,7 +892,11 @@
                 <button type="button" data-work-view="unscheduled" aria-pressed="false">No follow-up <span>0</span></button>
                 <button type="button" data-work-view="unassigned" aria-pressed="false">No employee assigned <span>0</span></button>
             </div>
-            <div class="lead-pagination">
+            <div class="lead-pagination"><select id="smvLeadQueue" aria-label="Focus enquiry queue">
+                <option value="all">All follow-ups</option><option value="today">Due today</option>
+                <option value="overdue">Overdue</option><option value="unscheduled">No follow-up</option>
+                <option value="unassigned">No employee assigned</option><option value="brief">Incomplete brief</option>
+                <option value="ready">Ready for matching</option></select>
                 <span id="leadPageLabel" aria-live="polite"></span>
                 <div><button id="leadPreviousPage" type="button">Previous</button><button id="leadNextPage" type="button">Next</button></div>
             </div>
@@ -2417,7 +2436,7 @@
 <div class="crm-account-menu-panel" id="crmAccountMenuPanel">
     <div class="crm-account-menu-heading">ACCOUNT &amp; WORKSPACES</div>
     <a href="change-password.html" class="account-password-btn">🔐 Change Password</a>
-    <div class="crm-account-menu-section-label">BUSINESS WORKSPACES</div>
+    <a href="workspaces.html" target="_blank" rel="noopener" class="account-password-btn">All workspaces ↗</a><div class="crm-account-menu-section-label">BUSINESS WORKSPACES</div>
     <button type="button" id="smvAccountBusinessOSBtn" class="account-password-btn">✦ Business OS · All Tools</button>
     <button type="button" id="smvAccountBusinessIntelligenceBtn" class="account-password-btn">◈ Business Intelligence &amp; Control Tower</button>
     <a href="billing/?v=20261211-enterprise-5" class="account-password-btn" target="_blank" rel="noopener">💳 Billing Centre</a>

@@ -7,7 +7,7 @@
  try{client.rest.headers['X-Client-Info']='smv-employee-crm';}catch(_){}
  const statuses=['new','contacted','follow-up','detail-shared','interested','qualified','site-visit','not-pick','booked','converted','closed','lost','not-interested'];
  const outcomes=['Not Connected','Connected','Not Picked','Busy','Switched Off','Wrong Number','Call Back'];
- const label=s=>s.split('-').map(w=>w[0]?.toUpperCase()+w.slice(1)).join(' ');
+ const label=s=>s==='converted'?'Call Back':s.split('-').map(w=>w[0]?.toUpperCase()+w.slice(1)).join(' ');
  const locations=['','Delhi','Delhi NCR','Gurgaon','Noida','Greater Noida','Faridabad','Ghaziabad'];
  const events=['','Wedding','Engagement','Birthday','Corporate Event','Anniversary','Reception','Party','Other'];
  const venueTypes=['','Banquet Hall','Farmhouse','Hotel','Resort','Lawn','Party Hall','Restaurant'];
@@ -20,17 +20,18 @@
   ['call_outcome','Call status',outcomes],['status','Lead status',statuses],['priority','Priority',['low','normal','high','urgent']],['follow_up_at','Follow-up (India time)','datetime-local'],['site_visit_at','Visit date (India time)','datetime-local'],
   ['lost_reason','Lost reason','text'],['lost_reason_other','Other lost reason','text'],['requirements','Customer requirements','textarea'],['internal_notes','Comment','textarea']
  ];
- let rows=[],page=0,total=0,selected=null,profile=null,channel=null,sequence=0,timer,reconnectTimer=null,activeQuickFilter='all',assignedLeadIds=new Set();
+ let rows=[],page=0,total=0,selected=null,profile=null,channel=null,sequence=0,timer,reconnectTimer=null,activeQuickFilter='all';
  const indiaLocal=s=>{if(!s)return '';const d=new Date(new Date(s).getTime()+330*60000);return d.toISOString().slice(0,16);};
  statuses.forEach(s=>el('filterStatus').add(new Option(label(s),s)));
  el('leadFields').innerHTML=fields.map(([key,title,type])=>`<label class="${type==='textarea'||type==='boolean'?'wide':''}">${esc(title)}${Array.isArray(type)?`<select id="field_${key}">${type.map(v=>`<option value="${esc(String(v))}">${esc(label(String(v)))}</option>`).join('')}</select>`:type==='textarea'?`<textarea id="field_${key}" maxlength="10000" rows="3"></textarea>`:type==='boolean'?`<select id="field_${key}"><option value="false">No</option><option value="true">Yes</option></select>`:`<input id="field_${key}" type="${type}" ${type==='number'?'min="0" step="1"':''} ${key==='customer_name'?'required minlength="2" maxlength="120"':''}>`}</label>`).join('');
  function query(count=false){
-  let q=client.from('customer_enquiries').select('*',count?{count:'exact',head:true}:{count:'exact'});
+  let q=activeQuickFilter==='assigned'?client.rpc('smv_employee_assigned_leads',{},{count:'exact',get:true}):client.from('customer_enquiries').select('*',count?{count:'exact',head:true}:{count:'exact'});
   if(el('filterStatus').value)q=q.eq('status',el('filterStatus').value);
-  if(activeQuickFilter==='new'||activeQuickFilter==='interested'||activeQuickFilter==='follow-up'||activeQuickFilter==='not-pick')q=q.eq('status',activeQuickFilter);
+  if(activeQuickFilter==='new'||activeQuickFilter==='interested'||activeQuickFilter==='follow-up')q=q.eq('status',activeQuickFilter);
   if(activeQuickFilter==='call-back')q=q.or('call_outcome.eq.Call Back,status.eq.converted');
-  if(activeQuickFilter==='assigned')q=assignedLeadIds.size?q.in('id',[...assignedLeadIds]):q.eq('id','00000000-0000-0000-0000-000000000000');
-  const search=el('search').value.trim().replace(/[^\\p{L}\\p{N}\\s+@.-]/gu,'');
+  if(activeQuickFilter==='not-pick')q=q.or('status.eq.not-pick,call_outcome.eq.Not Picked');
+
+  const search=el('search').value.trim().replace(/[^\p{L}\p{N}\s+@.-]/gu,'');
   if(search)q=q.or(`customer_name.ilike.%${search}%,mobile.ilike.%${search}%`);
   if(el('createdFrom').value)q=q.gte('created_at',el('createdFrom').value+'T00:00:00+05:30');
   if(el('createdTo').value)q=q.lte('created_at',el('createdTo').value+'T23:59:59.999999+05:30');
@@ -50,7 +51,7 @@
    const inlineText=(r,field,value,placeholder='—')=>`<button type="button" class="emp-inline-cell text-button" data-inline-edit="1" data-lead="${r.id}" data-field="${field}"><span class="inline-display">${esc(value??'')||esc(placeholder)}</span></button>`;
    const inlineSelect=(r,field,value,list)=>`<select class="emp-inline-select" data-inline-edit="1" data-lead="${r.id}" data-field="${field}" aria-label="${esc(field)}">${options(list,value,false)}</select>`;
    el('leadsBody').innerHTML=rows.length?rows.map(r=>`<tr>
-<td><button class="lead-name" data-lead="${r.id}">${esc(r.customer_name)}</button></td>
+<td><button class="lead-name" data-lead="${r.id}">${esc(r.customer_name)}</button>${window.SMVTeam?.action(r)||''}</td>
 <td><a href="tel:${esc(String(r.mobile||'').replace(/[^+0-9]/g,''))}">${esc(r.mobile||'—')}</a></td>
 <td>${date(r.created_at,true)}</td>
 <td>${inlineText(r,'preferred_area',r.preferred_area)}</td>
@@ -66,11 +67,16 @@
   }catch(e){console.error('[Employee CRM] enquiry load failed',e);toast(e.message||'Unable to load leads');el('resultCount').textContent='Unable to load enquiries';el('leadsBody').innerHTML='<tr><td colspan="11" class="empty">Unable to load leads. Please refresh.</td></tr>';}
   finally{if(seq===sequence)el('refresh').disabled=false;}
  }
+ let currentId='';
+ el('leadsBody').addEventListener('click',e=>{
+   const b=e.target.closest('[data-match]');if(!b||b.disabled)return;
+   b.disabled=true;
+   window.SMVTeam.open(b.dataset.match,async()=>{await stats();await load();}).finally(()=>b.disabled=false);
+ });
  async function stats(){
-  const q=()=>client.from('customer_enquiries').select('id,status,call_outcome,assigned_to');
-  const [{data,error},{data:assignments}]=await Promise.all([q(),client.from('venue_enquiry_assignments').select('enquiry_id,assignment_status').neq('assignment_status','cancelled')]); const list=error?[]:(data||[]);
-  assignedLeadIds=new Set((assignments||[]).map(a=>String(a.enquiry_id)).filter(Boolean));
-  const counts={all:list.length,new:list.filter(r=>r.status==='new').length,interested:list.filter(r=>r.status==='interested').length,'call-back':list.filter(r=>r.call_outcome==='Call Back'||r.status==='converted').length,'follow-up':list.filter(r=>r.status==='follow-up').length,'not-pick':list.filter(r=>r.status==='not-pick'||r.call_outcome==='Not Picked').length,assigned:list.filter(r=>r.status!=='closed'&&r.status!=='not-interested'&&r.status!=='lost'&&r.status!=='booked'&&assignedLeadIds.has(String(r.id))).length};
+  const counts=await window.SMVTeam?.refresh(currentId);
+  if(!counts)return;
+  if(counts.scope==='none'&&activeQuickFilter==='assigned')activeQuickFilter='all';
   const ids={all:'totalCount',new:'newCount',interested:'interestedCount','call-back':'callBackCount','follow-up':'followUpCount','not-pick':'notPickCount',assigned:'assignedCount'};
   Object.entries(ids).forEach(([key,id])=>el(id).textContent=counts[key]);
   document.querySelectorAll('#employeeFilterCards [data-quick-filter]').forEach(c=>c.classList.toggle('active',c.dataset.quickFilter===activeQuickFilter));
@@ -171,13 +177,13 @@
  const close=()=>{el('leadDialog').close();selected=null;};el('closeLead').onclick=close;el('cancelLead').onclick=close;el('leadDialog').addEventListener('close',()=>selected=null);
  el('filters').onsubmit=e=>e.preventDefault();el('filters').oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>{page=0;load();},300);};
  document.querySelectorAll('#employeeFilterCards [data-quick-filter]').forEach(card=>card.addEventListener('click',()=>{activeQuickFilter=card.dataset.quickFilter;page=0;el('filterStatus').value='';load();stats();}));
- el('clearFilters').onclick=()=>{el('filters').reset();activeQuickFilter='all';page=0;load();stats();};el('previous').onclick=()=>{page--;load();};el('next').onclick=()=>{page++;load();};el('refresh').onclick=()=>Promise.all([load(),stats()]);
- function resetView(){profile=null;rows=[];selected=null;el('workspace').hidden=true;el('accountActions').hidden=true;el('loginPanel').hidden=false;el('leadsBody').replaceChildren();el('history').replaceChildren();document.querySelectorAll('dialog[open]').forEach(d=>d.close());clearTimeout(reconnectTimer);reconnectTimer=null;if(channel){client.removeChannel(channel);channel=null;}}
+ el('clearFilters').onclick=()=>{el('filters').reset();activeQuickFilter='all';page=0;load();stats();};el('previous').onclick=()=>{page--;load();};el('next').onclick=()=>{page++;load();};el('refresh').onclick=async()=>{await stats();await load();};
+ function resetView(){window.SMVTeam?.reset();currentId='';++sequence;profile=null;rows=[];selected=null;el('workspace').hidden=true;el('accountActions').hidden=true;el('loginPanel').hidden=false;el('leadsBody').replaceChildren();el('history').replaceChildren();document.querySelectorAll('dialog[open]').forEach(d=>d.close());clearTimeout(reconnectTimer);reconnectTimer=null;if(channel){client.removeChannel(channel);channel=null;}}
  async function start(){
   const {data:{user},error}=await client.auth.getUser();if(error||!user){resetView();return;}
   const {data,error:pError}=await client.from('staff_profiles').select('full_name,role,is_active').eq('user_id',user.id).single();
   if(pError||!data?.is_active||!['agent','admin'].includes(data.role)){resetView();await client.auth.signOut();el('loginMessage').textContent='Employee access is inactive or unavailable. Contact your administrator.';return;}
-  profile=data;el('welcome').textContent=`Welcome, ${data.full_name}`;el('loginPanel').hidden=true;el('workspace').hidden=false;el('accountActions').hidden=false;el('loginPassword').value='';
+  currentId=user.id;profile=data;await stats();if(!profile||currentId!==user.id)return;el('welcome').textContent=`Welcome, ${data.full_name}`;el('loginPanel').hidden=true;el('workspace').hidden=false;el('accountActions').hidden=false;el('loginPassword').value='';
   if(channel)client.removeChannel(channel);
   await client.realtime.setAuth((await client.auth.getSession()).data.session?.access_token);
   channel=client.channel('employee-leads').on('postgres_changes',{event:'*',schema:'public',table:'customer_enquiries'},payload=>{
@@ -198,7 +204,7 @@
    }
    el('syncState').textContent='Connecting…';
   });
-  await Promise.all([load(),stats()]);
+  await load();
  }
  el('loginForm').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;el('loginMessage').textContent='Signing in…';try{const {error}=await client.auth.signInWithPassword({email:el('loginEmail').value.trim(),password:el('loginPassword').value});if(error)throw error;await start();}catch(e){el('loginMessage').textContent=e.message;}finally{b.disabled=false;}};
  el('logout').onclick=async()=>{await client.auth.signOut();resetView();};
@@ -206,6 +212,6 @@
  el('passwordForm').onsubmit=async e=>{e.preventDefault();if(el('newPassword').value!==el('confirmPassword').value){el('passwordMessage').textContent='Passwords do not match';return;}const b=e.target.querySelector('[type=submit]');b.disabled=true;const {error}=await client.auth.updateUser({password:el('newPassword').value});b.disabled=false;if(error)el('passwordMessage').textContent=error.message;else{el('passwordDialog').close();e.target.reset();toast('Password updated');}};
  client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')resetView();});
  // Recheck active access and refresh after reconnect, even if websocket delivery stops.
- setInterval(async()=>{if(profile && !document.hidden){const {data}=await client.rpc('is_crm_staff');if(data!==true){resetView();await client.auth.signOut();el('loginMessage').textContent='Access ended. Contact your administrator.';}else{load();stats();}}},30000);
+ setInterval(async()=>{if(profile && !document.hidden){const {data}=await client.rpc('is_crm_staff');if(data!==true){resetView();await client.auth.signOut();el('loginMessage').textContent='Access ended. Contact your administrator.';}else{await stats();await load();}}},30000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&profile)start();});await start();
 })();

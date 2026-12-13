@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>Workspaces · Select My Venue CRM</title>
+  <link rel="icon" href="logo.png">
+  <link rel="stylesheet" href="workspaces.css?v=20261214">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
+  <script defer src="employee/common.js"></script>
+  <script defer src="workspaces.js?v=20261214"></script>
+</head>
+<body data-mode="admin">
+<header><div class="wrap"><img src="logo.png" alt="Select My Venue"><span>Master CRM</span><button id="logout" hidden>Sign out</button></div></header>
+<main class="wrap">
+  <p id="gate" role="status">Checking your access… <a href="login.html">Sign in</a></p>
+  <div id="directory" hidden>
+    <section class="hero">
+      <div class="intro"><span id="date"></span><h1>Workspaces</h1><p>Open a desk in its own tab and keep your other work in place.</p></div>
+      <div class="metrics">
+        <a href="dashboard.html?space=enquiries" target="_blank" rel="noopener"><span>New enquiries</span><b id="leads">—</b></a>
+        <a href="dashboard.html?space=venues" target="_blank" rel="noopener"><span>Pending venues</span><b id="venues">—</b></a>
+        <a href="billing/" target="_blank" rel="noopener"><span>Pending invoices</span><b id="bills">—</b></a>
+      </div>
+    </section>
+    <div class="tools"><input id="find" type="search" placeholder="Search by task or department" aria-label="Search workspaces">
+      <span role="status" id="fresh"></span><button id="refresh">Refresh</button></div>
+    <div id="desks"></div><p id="empty" hidden>No matching workspaces. Try a venue, lead or team task.</p>
+  </div>
+</main>
+</body>
+</html>
