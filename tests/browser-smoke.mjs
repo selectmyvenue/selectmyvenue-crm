@@ -1,5 +1,6 @@
 import { chromium, devices } from 'playwright';
 import assert from 'node:assert/strict';
+import {testWorkspaces} from './workspace-browser.mjs';
 
 const base = (process.env.SMV_CRM_BASE_URL || 'https://crm.selectmyvenue.com').replace(/\/$/, '');
 const routes = [
@@ -11,6 +12,7 @@ const routes = [
 const browser = await chromium.launch({ headless: true });
 const failures = [];
 try {
+  await testWorkspaces(browser);
   for (const route of routes) {
     for (const viewport of [
       { name: 'mobile-android', ...devices['Pixel 7'] },

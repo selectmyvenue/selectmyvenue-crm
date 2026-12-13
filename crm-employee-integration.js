@@ -640,7 +640,7 @@ if(effectiveBudget>0){criteria++;relevantWeight+=15;if(!pmin)warnings.push("Pric
    return m.score>=50?'possible':'low';
  }
  function smvShortlist(lead,venues,assigned) {
-   if(!lead||lead.call_outcome==='Wrong Number'||String(lead.event_date||'').slice(0,10)<new Date(Date.now()+19800000).toISOString().slice(0,10)||['booked','closed','lost','cancelled','not interested'].includes(norm(lead.status).replace(/[-_]+/g,' ')))return [];
+   if(!lead||lead.call_outcome==='Wrong Number'||String(lead.event_date||'').slice(0,10)<new Date(Date.now()+19800000).toISOString().slice(0,10)||['booked','converted','closed','lost','cancelled','not interested'].includes(norm(lead.status).replace(/[-_]+/g,' ')))return [];
    const spec=smvLeadSpec(lead);if(smvCriticalMissing(lead,spec).length)return [];
    const remaining=Math.max(0,2-assigned.size);if(!remaining)return[];
    const isTestLikeVenue=v=>/\btest\b|\bdummy\b|\bsample\b/i.test(smvText(v?.venue_name));
