@@ -107,6 +107,18 @@ export async function testWorkspaces(browser){
        assert.equal(await page.locator('dialog[open]').count(),0);
      }
      assert.equal(await page.evaluate(()=>window.updates.length),5);
+     // The new brief conflicts with the fixture inventory. Verify the block, then
+     // restore the compatible event, city and menu using the real inline controls.
+     await page.click('[data-match="42"]');
+     await page.waitForSelector('.smv-desk[open]');
+     assert.equal(await page.locator('.desk-option').count(),0);
+     await page.selectOption('[aria-label="Match group"]','excluded');
+     assert.equal(await page.locator('.desk-option input:disabled').count(),3);
+     await page.click('.smv-desk .desk-close');
+     for(const [key,value] of Object.entries({location:'Gurgaon',occasion:'Wedding',food_preference:'Veg'})){
+       await page.selectOption('#leadsBody select[data-field="'+key+'"]',value);
+     }
+     await page.waitForFunction(()=>window.updates.length===8);
      await page.click('[data-comment=view]');
      await page.waitForSelector('#commentDialog[open]');
      await page.click('#closeComment');
@@ -121,6 +133,7 @@ export async function testWorkspaces(browser){
      assert.equal(await page.inputValue('#search'),'');
      console.log('PASS employee controls, versions, filters and table layout at '+width+'px');
      await page.click('[data-match="42"]');
+     await page.waitForSelector('.smv-desk[open]');
      assert.equal(await page.locator('.desk-option').count(),2);
      assert.equal(await page.locator('.smv-desk img').count(),0);
      await page.check('.desk-option input[value=a]');
