@@ -91,8 +91,6 @@ export async function testWorkspaces(browser){
        }
        if(w>=1080)assert.equal(await page.locator('#leadsBody td:visible').count(),15);
      }
-     const preview=(await page.screenshot({type:'jpeg',quality:55,clip:{x:0,y:0,width,height:width===1365?438:760}})).toString('base64');
-     for(const part of preview.match(/.{1,2800}/g))console.log('FIXTURE'+width+' '+part);
      if(width===390){
        await page.click('[data-action="expand"]');
        assert.equal(await page.locator('#leadsBody td:visible').count(),15);
@@ -112,7 +110,7 @@ export async function testWorkspaces(browser){
      await page.click('[data-match="42"]');
      await page.waitForSelector('.smv-desk[open]');
      assert.equal(await page.locator('.desk-option').count(),0);
-     await page.selectOption('[aria-label="Match group"]','excluded');
+     await page.click('.smv-desk [data-group="excluded"]');
      assert.equal(await page.locator('.desk-option input:disabled').count(),3);
      await page.click('.smv-desk .desk-close');
      for(const [key,value] of Object.entries({location:'Gurgaon',occasion:'Wedding',food_preference:'Veg'})){
@@ -136,6 +134,9 @@ export async function testWorkspaces(browser){
      await page.waitForSelector('.smv-desk[open]');
      assert.equal(await page.locator('.desk-option').count(),2);
      assert.equal(await page.locator('.smv-desk img').count(),0);
+     await page.fill('.desk-filters input[type=search]','Not in this inventory');
+     await page.click('.smv-desk [data-reset]');
+     assert.equal(await page.locator('.desk-option').count(),2);
      await page.check('.desk-option input[value=a]');
      await page.fill('.desk-filters input[type=search]','Beta');
      await page.check('.desk-option input[value=b]');
@@ -149,6 +150,8 @@ export async function testWorkspaces(browser){
      assert.deepEqual(await page.evaluate(()=>window.saved[0].ids),['a','b']);
      await page.evaluate(async()=>{window.access='none';await document.getElementById('refresh').onclick();});
      assert.equal(await page.locator('[data-match]').count(),0);
+     assert.equal(await page.locator('.assign-count').count(),0);
+     assert.equal(await page.locator('[data-quick-filter="assigned"]').isVisible(),false);
      assert.deepEqual(errors,[]);
      console.log('PASS workspaces, assignments, comparison and permission revocation at '+width+'px');
    }finally{await page.close();}

@@ -61,7 +61,10 @@
    const search=el('search').value.replace(/[^\p{L}\p{M}\p{N}\s+@.-]/gu,'').trim();
    if(search){
      const keys=['customer_name','mobile','preferred_area','location','occasion','source','internal_notes'];
-     q=q.or(keys.map(k=>k+'.ilike.%'+search+'%').join(','));
+     const terms=keys.map(k=>k+'.ilike.%'+search+'%');
+     const digits=search.replace(/\D/g,'');
+     if(/^[+\d\s.-]+$/.test(search)&&digits.length>=10)terms.push('mobile.ilike.%'+digits.slice(-10)+'%');
+     q=q.or(terms.join(','));
    }
    const from=el('createdFrom').value,to=el('createdTo').value;
    if(from&&to&&from>to)throw Error('Created from must be on or before Created to.');
@@ -151,7 +154,7 @@
      if(seq!==sequence)return;
      if(isEditing()){deferred=true;return;}
      counts=badges;rows=next;total=size;
-     el('resultCount').textContent=total.toLocaleString('en-IN')+' '+(total===1?'enquiry':'enquiries');
+     el('resultCount').textContent=total.toLocaleString('en-IN')+' '+(total===1?'result':'results');
      if(rows.length)body.innerHTML=rows.map(renderRow).join('');
      else empty('No enquiries match. Clear the filters to see all enquiries.');
      el('pageInfo').textContent=total?'Showing '+(page*pageSize+1)+'–'+Math.min((page+1)*pageSize,total)+' of '+total:'No results';
@@ -197,6 +200,13 @@
    const key=control.dataset.field,tr=control.closest('tr'),actor=currentId;
    const select=control.tagName==='SELECT';
    if(select)paint(control);
+   if(!pending.has(row.id)&&String(value??'')===String(row[key]??'')){
+     if(!select)control.outerHTML=inline(row,key);
+     if(deferred)schedule();
+     return;
+   }
+   // Invalidate an older fetch even if it resolves after this write has finished.
+   ++sequence;el('refresh').disabled=false;deferred=true;
    const prior=pending.get(row.id);
    const task=(async()=>{
      if(prior)await prior;
@@ -331,7 +341,7 @@
  async function openLead(id){
   const actor=currentId;
   const {data,error}=await client.from('customer_enquiries').select('*').eq('id',id).single();if(!actor||actor!==currentId||el('leadDialog').open)return;if(error||!data){toast(error?.message||'Enquiry unavailable.');return;}
-  selected=data;el('leadDialog').querySelector('details').open=false;el('latestComment').textContent=data.internal_notes?'Latest comment: '+data.internal_notes:'';el('leadTitle').textContent=data.customer_name;el('saveMessage').textContent='';el('conflictNotice').hidden=true;el('saveLead').disabled=false;el('newComment').value='';el('logCall').checked=false;
+  selected=data;el('leadDialog').querySelector('details').open=false;el('latestComment').textContent=note(data)?'Latest comment · '+note(data):'';el('leadTitle').textContent=data.customer_name;el('saveMessage').textContent='';el('conflictNotice').hidden=true;el('saveLead').disabled=false;el('newComment').value='';el('logCall').checked=false;
   for(const [key,,type] of fields){
    const control=el('field_'+key);let value=type==='datetime-local'?indiaLocal(data[key]):data[key]??'';
    if(key==='lost_reason_other'&&marker(value))value='';
@@ -377,7 +387,11 @@
    el('toggleFilters').textContent=visible?'Hide filters':'Filters';
  };
  function filter(){
-   clearTimeout(timer);page=0;expanded.clear();showQuickFilter();load();
+   clearTimeout(timer);page=0;expanded.clear();
+   document.querySelector('.table-wrap').scrollTop=0;
+   const applied=Array.from(el('filters').querySelectorAll('select,input[type=date]')).filter(c=>c.value).length;
+   el('toggleFilters').dataset.count=applied||'';
+   showQuickFilter();load();
  }
  el('filters').onsubmit=e=>{e.preventDefault();filter();};
  el('filters').oninput=e=>{
@@ -398,9 +412,13 @@
    team?.reset();currentId='';profile=null;rows=[];counts={};selected=null;commentRow=null;
    page=0;activeQuickFilter='all';deferred=false;expanded.clear();pending.clear();
    el('workspace').hidden=el('accountActions').hidden=true;
+   el('toggleFilters').dataset.count='';
+   el('filters').classList.remove('expanded');
+   el('toggleFilters').setAttribute('aria-expanded','false');el('toggleFilters').textContent='Filters';
    el('loginPanel').hidden=false;
    document.querySelectorAll('dialog[open]').forEach(d=>d.close());
    body.replaceChildren();el('history').replaceChildren();
+   el('leadFields').querySelectorAll('select').forEach(c=>c.replaceChildren());
    el('leadForm').reset();el('commentForm').reset();el('passwordForm').reset();el('filters').reset();
    ['leadTitle','commentTitle','latestComment','message','welcome','loginMessage'].forEach(id=>el(id).textContent='');
    clearTimeout(timer);clearTimeout(refreshTimer);clearTimeout(reconnectTimer);

@@ -17,7 +17,7 @@ button:disabled{cursor:default;opacity:.55}
 .quiet:hover:enabled{border-color:#8daac0;background:#f4f8fc}
 .dark{background:var(--ink)}
 label{display:grid;gap:4px;min-width:0;font-size:12px;font-weight:600;color:#415b73}
-label :is(input,textarea,select),.emp-inline-editor{display:block;min-width:0;width:100%;max-width:100%;min-height:36px;border:1px solid #cddae4;border-radius:7px;padding:7px 9px;background:white;color:var(--ink);font-size:13px;font-weight:450}
+label:not(.desk-option) :is(input,textarea,select),.emp-inline-editor{display:block;min-width:0;width:100%;max-width:100%;min-height:36px;border:1px solid #cddae4;border-radius:7px;padding:7px 9px;background:white;color:var(--ink);font-size:13px;font-weight:450}
 textarea{resize:vertical;min-height:76px}
 :focus-visible,.picker:focus-within{outline:2px solid var(--ring);outline-offset:1px}
 body>header,.brand,.actions,.section-head,.pagination,.dialog-actions{display:flex;align-items:center;gap:12px}
@@ -142,6 +142,7 @@ dialog::backdrop{background:#0b203a99;backdrop-filter:blur(3px)}
  .leads-table button,.leads-table button.smv-match-open,.picker,.leads-table a{min-height:40px!important}
  .leads-table a{display:inline-flex;align-items:center}
  .leads-table td .phone-only{display:inline-flex!important;align-items:center}
+ .leads-table .wa{padding:0 4px}
  .leads-table .expand,.leads-table .wa{color:var(--green);background:transparent;font-size:12px;font-weight:650}
  .leads-table .expand{flex:none;padding:4px}
  .leads-table .expand:hover:enabled{background:var(--tint)}
@@ -170,10 +171,10 @@ dialog::backdrop{background:#0b203a99;backdrop-filter:blur(3px)}
  #enquiryTitle{font-size:18px}
  #resultCount{font-size:11px}
  #refresh{font-size:12px;padding:7px}
- .stats{display:flex;overflow-x:auto;scrollbar-width:thin;margin-bottom:8px}
- .stat-card{flex:1 0 83px;gap:2px}
- .stat-card small{font-size:11px}
- .stat-card strong{font-size:18px}
+ .stats{display:flex;flex-wrap:wrap;margin-bottom:8px}
+ .stat-card{flex:1 1 22%;gap:1px;padding:6px 2px}
+ .stat-card small{font-size:clamp(10px,2.8vw,12px)}
+ .stat-card strong{font-size:16px}
  .filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  .filters .search{grid-column:span 2}
  .filters :is(input,select),.filters input[type=date]{min-height:39px;font-size:13px}
@@ -196,3 +197,12 @@ dialog::backdrop{background:#0b203a99;backdrop-filter:blur(3px)}
  .form-grid{grid-template-columns:1fr}
  .comment-tools{gap:2px}
 }
+.employee-page .desk-scroll p button{margin:5px 0}
+.employee-page .desk-option:has(:disabled){cursor:default;background:#fbf9f6}
+.employee-page .desk-option:has(:disabled) strong{color:#82430e}
+.employee-page .desk-option span{overflow-wrap:anywhere}
+.employee-page .desk-option input{min-height:18px;padding:0}
+@media (min-width:1051px){
+ .leads-table .emp-inline-editor[data-field="preferred_area"]:focus{position:relative;z-index:2;min-width:190px;left:50%;transform:translateX(-50%);box-shadow:0 5px 18px #162e4330}
+}
+#toggleFilters[data-count]:not([data-count=""])::after{content:" (" attr(data-count) ")";color:var(--green)}
