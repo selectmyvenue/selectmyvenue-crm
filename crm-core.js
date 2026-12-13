@@ -5952,6 +5952,7 @@ function openVenueModal(venue = null) {
 
     const hasVenueId = Boolean(venue?.id);
     venueFormMode = hasVenueId ? "edit" : "create";
+    form.dataset.expectedVersion=hasVenueId?venue.updated_at||'':'';
 
     setVenueDetailsMode(false);
     resetVenueSaveState();
@@ -7055,12 +7056,17 @@ async function saveVenue(event) {
                 .single();
         }
         else {
+            const version=document.getElementById("venueForm").dataset.expectedVersion;
+            if(!version)throw Error("Reopen this profile to load the latest details.");
             result = await client
                 .from("venues")
                 .update(payload)
                 .eq("id", id)
+                .eq("updated_at",version)
                 .select()
-                .single();
+                .maybeSingle();
+            if(!result.error&&!result.data)throw Error("This venue changed in another session. Copy your edits, reload and review the latest profile.");
+            if(result.data)document.getElementById("venueForm").dataset.expectedVersion=result.data.updated_at;
         }
     }
     catch (saveError) {
