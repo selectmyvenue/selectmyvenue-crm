@@ -206,3 +206,30 @@ dialog::backdrop{background:#0b203a99;backdrop-filter:blur(3px)}
  .leads-table .emp-inline-editor[data-field="preferred_area"]:focus{position:relative;z-index:2;min-width:190px;left:50%;transform:translateX(-50%);box-shadow:0 5px 18px #162e4330}
 }
 #toggleFilters[data-count]:not([data-count=""])::after{content:" (" attr(data-count) ")";color:var(--green)}
+
+/* Desktop enquiry workspace: allocate remaining viewport to the actual table, not a guessed offset. */
+@media (min-width:1051px){
+ body.employee-page:has(#workspace:not([hidden])){height:100vh;height:100dvh;display:flex;flex-direction:column}
+ .employee-page:has(#workspace:not([hidden]))>header{flex:none;min-height:52px;padding:5px 1vw}
+ .employee-page:has(#workspace:not([hidden]))>main{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 .65vw 7px}
+ #workspace:not([hidden]){flex:1;min-height:0;display:flex;flex-direction:column}
+ #workspace>.section-head{flex:none;margin:7px 0 6px}
+ #workspace .stats{flex:none;gap:7px;margin-bottom:7px}
+ #workspace .stat-card{padding:7px 9px}
+ #workspace>.card{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+ #workspace .filters{flex:none;padding:7px 9px;gap:7px}
+ #workspace .filters label{gap:2px}
+ #workspace .filters :is(input,select),#workspace .filters button{min-height:32px;height:32px}
+ #workspace .table-wrap{flex:1;min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain}
+ #workspace .leads-table{line-height:1.2}
+ #workspace .leads-table :is(th,td){padding-block:4px}
+ #workspace .leads-table .picker,#workspace .leads-table button{min-height:28px;padding-block:3px}
+ #workspace .leads-table .picker span{overflow-wrap:normal;word-break:normal}
+ #workspace .leads-table .picker[data-kind=source]{font-size:.94em}
+ #workspace .pagination{flex:none;padding:5px 9px}
+}
+/* Very short desktop windows can scroll the whole workspace rather than hide the grid. */
+@media (min-width:1051px) and (max-height:480px){
+ body.employee-page:has(#workspace:not([hidden])){height:auto;min-height:100dvh}
+ #workspace .table-wrap{min-height:180px;max-height:55dvh}
+}
