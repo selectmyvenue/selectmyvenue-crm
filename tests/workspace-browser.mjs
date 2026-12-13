@@ -49,6 +49,7 @@ export async function testWorkspaces(browser){
      await page.goto('https://smv.invalid/');
      await page.waitForSelector('#directory:not([hidden])');
      assert.equal(await page.locator('#desks a[target="_blank"][rel="noopener"]').count(),14);
+     assert.equal(await page.locator('#desks a[href="employee/index.html"]').count(),1);
      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
      await page.fill('#find','billing');
      assert.equal(await page.locator('#desks a').count(),1);

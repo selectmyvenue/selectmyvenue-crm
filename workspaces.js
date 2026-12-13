@@ -17,7 +17,7 @@
     ['billing/','Billing Centre','Find invoices, payment references and outstanding records.','M5 3h14v18l-4-2-3 2-3-2-4 2zM9 7h6M9 11h6M9 15h3'],
     ['hr/','HR Portal','Recruitment, onboarding, letters and documents.','M3 6h18v14H3zM8 6V3h8v3M3 11q9 4 18 0M12 11v4'],
     ['employees.html','Employee access','Manage logins, assignment permissions and activity.','M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3'],
-    ['employee/','Employee CRM','Sign in to work leads and assign venues with permission.','M3 4h18v13H3zM9 21h6M12 17v4M7 9h10M7 13h6']
+    ['employee/index.html','Employee CRM','Sign in to work leads and assign venues with permission.','M3 4h18v13H3zM9 21h6M12 17v4M7 9h10M7 13h6']
    ]],
    ['Management',[
     ['bi','Business intelligence','Review pipeline, team performance and revenue.','M4 20h16M6 16V9M12 16V4M18 16v-5','SMVBusinessIntelligence'],
@@ -53,7 +53,7 @@
    if(!data.session)return signin();
    const {data:ok,error:denied}=await client.rpc('smv_is_active_staff');
    if(denied)throw denied;
-   if(ok!==true){gate.textContent='Administrator access required. Use the employee sign-in for team accounts.';const a=document.createElement('a');a.href='employee/';a.textContent=' Employee CRM';gate.append(a);return;}
+   if(ok!==true){gate.textContent='Administrator access required. Use the employee sign-in for team accounts.';const a=document.createElement('a');a.href='employee/index.html';a.textContent=' Employee CRM';gate.append(a);return;}
    client.auth.onAuthStateChange((event,s)=>{if(event==='SIGNED_OUT'||(s&&s.user.id!==data.session.user.id))signin();});
    el('logout').onclick=async()=>{const {error}=await client.auth.signOut({scope:'local'});if(error)el('fresh').textContent='Could not sign out. Try again.';else signin();};
    el('date').textContent=new Intl.DateTimeFormat('en-IN',{dateStyle:'full',timeZone:'Asia/Kolkata'}).format(new Date());

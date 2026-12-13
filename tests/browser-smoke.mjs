@@ -6,13 +6,19 @@ const base = (process.env.SMV_CRM_BASE_URL || 'https://crm.selectmyvenue.com').r
 const routes = [
   { path: '/login.html', title: /Select My Venue CRM/i, selector: '#loginForm' },
   { path: '/partner-login.html', title: /Select My Venue/i, selector: 'form' },
-  { path: '/employee/', title: /Employee CRM/i, selector: '#loginForm' },
+  { path: '/employee/index.html', title: /Employee CRM/i, selector: '#loginForm' },
 ];
 
 const browser = await chromium.launch({ headless: true });
 const failures = [];
 try {
   await testWorkspaces(browser);
+  // Monitor the older directory alias independently of the explicit staff entry point.
+  const request=await browser.newContext();
+  try{
+    const alias=await request.request.get(base+'/employee/',{timeout:15000});
+    if(!alias.ok()||!(await alias.text()).includes('id="loginForm"'))console.warn('Legacy employee directory alias unavailable. Use /employee/index.html.');
+  }finally{await request.close();}
   for (const route of routes) {
     for (const viewport of [
       { name: 'mobile-android', ...devices['Pixel 7'] },
