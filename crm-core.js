@@ -1205,7 +1205,29 @@ const preferredArea =
                         { value: "", label: "Any" },
                         { value: "Veg", label: "Veg" },
                         { value: "Non-Veg", label: "Non-Veg" },
-                        { value: "Both", label: "Both" }
+                        { value: "Both", label: "Both" },
+                        { value: "Lunch [Veg]", label: "Lunch [Veg]" },
+                        { value: "Lunch + IMFL [Veg]", label: "Lunch + IMFL [Veg]" },
+                        { value: "Lunch + FL [Veg]", label: "Lunch + FL [Veg]" },
+                        { value: "Lunch [Non-Veg]", label: "Lunch [Non-Veg]" },
+                        { value: "Lunch + IMFL [Non-Veg]", label: "Lunch + IMFL [Non-Veg]" },
+                        { value: "Lunch + FL [Non-Veg]", label: "Lunch + FL [Non-Veg]" },
+                        { value: "Dinner [Veg]", label: "Dinner [Veg]" },
+                        { value: "Dinner + IMFL [Veg]", label: "Dinner + IMFL [Veg]" },
+                        { value: "Dinner + FL [Veg]", label: "Dinner + FL [Veg]" },
+                        { value: "Dinner [Non-Veg]", label: "Dinner [Non-Veg]" },
+                        { value: "Dinner + IMFL [Non-Veg]", label: "Dinner + IMFL [Non-Veg]" },
+                        { value: "Dinner + FL [Non-Veg]", label: "Dinner + FL [Non-Veg]" },
+                        { value: "High Tea [Veg]", label: "High Tea [Veg]" },
+                        { value: "High Tea [Non-Veg]", label: "High Tea [Non-Veg]" },
+                        { value: "Kitty Party [Veg]", label: "Kitty Party [Veg]" },
+                        { value: "Kitty Party [Veg + IMFL]", label: "Kitty Party [Veg + IMFL]" },
+                        { value: "Kitty Party [Non-Veg]", label: "Kitty Party [Non-Veg]" },
+                        { value: "Kitty Party [Non-Veg + IMFL]", label: "Kitty Party [Non-Veg + IMFL]" },
+                        { value: "Kids Birthday Party Lunch [Veg]", label: "Kids Birthday Party Lunch [Veg]" },
+                        { value: "Kids Birthday Party Lunch [Non-Veg]", label: "Kids Birthday Party Lunch [Non-Veg]" },
+                        { value: "Kids Birthday Party Dinner [Veg]", label: "Kids Birthday Party Dinner [Veg]" },
+                        { value: "Kids Birthday Party Dinner [Non-Veg]", label: "Kids Birthday Party Dinner [Non-Veg]" }
                     ]
                 )}
             </td>
@@ -1484,9 +1506,31 @@ function startInlineEdit(element) {
             createSelectEditor(
                 [
                     { value: "", label: "Any" },
-                    { value: "Veg", label: "Veg" },
-                    { value: "Non-Veg", label: "Non-Veg" },
-                    { value: "Both", label: "Both" }
+                        { value: "Veg", label: "Veg" },
+                        { value: "Non-Veg", label: "Non-Veg" },
+                        { value: "Both", label: "Both" },
+                        { value: "Lunch [Veg]", label: "Lunch [Veg]" },
+                        { value: "Lunch + IMFL [Veg]", label: "Lunch + IMFL [Veg]" },
+                        { value: "Lunch + FL [Veg]", label: "Lunch + FL [Veg]" },
+                        { value: "Lunch [Non-Veg]", label: "Lunch [Non-Veg]" },
+                        { value: "Lunch + IMFL [Non-Veg]", label: "Lunch + IMFL [Non-Veg]" },
+                        { value: "Lunch + FL [Non-Veg]", label: "Lunch + FL [Non-Veg]" },
+                        { value: "Dinner [Veg]", label: "Dinner [Veg]" },
+                        { value: "Dinner + IMFL [Veg]", label: "Dinner + IMFL [Veg]" },
+                        { value: "Dinner + FL [Veg]", label: "Dinner + FL [Veg]" },
+                        { value: "Dinner [Non-Veg]", label: "Dinner [Non-Veg]" },
+                        { value: "Dinner + IMFL [Non-Veg]", label: "Dinner + IMFL [Non-Veg]" },
+                        { value: "Dinner + FL [Non-Veg]", label: "Dinner + FL [Non-Veg]" },
+                        { value: "High Tea [Veg]", label: "High Tea [Veg]" },
+                        { value: "High Tea [Non-Veg]", label: "High Tea [Non-Veg]" },
+                        { value: "Kitty Party [Veg]", label: "Kitty Party [Veg]" },
+                        { value: "Kitty Party [Veg + IMFL]", label: "Kitty Party [Veg + IMFL]" },
+                        { value: "Kitty Party [Non-Veg]", label: "Kitty Party [Non-Veg]" },
+                        { value: "Kitty Party [Non-Veg + IMFL]", label: "Kitty Party [Non-Veg + IMFL]" },
+                        { value: "Kids Birthday Party Lunch [Veg]", label: "Kids Birthday Party Lunch [Veg]" },
+                        { value: "Kids Birthday Party Lunch [Non-Veg]", label: "Kids Birthday Party Lunch [Non-Veg]" },
+                        { value: "Kids Birthday Party Dinner [Veg]", label: "Kids Birthday Party Dinner [Veg]" },
+                        { value: "Kids Birthday Party Dinner [Non-Veg]", label: "Kids Birthday Party Dinner [Non-Veg]" }
                 ],
                 originalValue
             );
@@ -1671,8 +1715,8 @@ async function saveInlineField(
                 : null;
     }
 
-    if (field === "food_preference" && !["", "Veg", "Non-Veg", "Both"].includes(value)) {
-        showToast("Please choose Veg, Non-Veg, Both or Any.", "error");
+    if (field === "food_preference" && !["","Veg","Non-Veg","Both","Lunch [Veg]","Lunch + IMFL [Veg]","Lunch + FL [Veg]","Lunch [Non-Veg]","Lunch + IMFL [Non-Veg]","Lunch + FL [Non-Veg]","Dinner [Veg]","Dinner + IMFL [Veg]","Dinner + FL [Veg]","Dinner [Non-Veg]","Dinner + IMFL [Non-Veg]","Dinner + FL [Non-Veg]","High Tea [Veg]","High Tea [Non-Veg]","Kitty Party [Veg]","Kitty Party [Veg + IMFL]","Kitty Party [Non-Veg]","Kitty Party [Non-Veg + IMFL]","Kids Birthday Party Lunch [Veg]","Kids Birthday Party Lunch [Non-Veg]","Kids Birthday Party Dinner [Veg]","Kids Birthday Party Dinner [Non-Veg]"].includes(value)) {
+        showToast("Please choose a listed food or meal package.", "error");
         refreshLeadRow(leadId);
         return;
     }

@@ -1053,7 +1053,7 @@
   installCompactHeaderButtons();
   installAssignmentFullscreenPolish();
 
-  loadScript("crm-core.js?v=20261214-desk", function () {
+  loadScript("crm-core.js?v=20261214-food-1", function () {
     installInternalCommentOnlyBehavior();
     installLeadRenderNormalizer();
     installSaveCustomerCommentPreserver();

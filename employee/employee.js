@@ -9,7 +9,7 @@
  const events=['','Wedding','Engagement','Birthday','Anniversary','Corporate Event','Reception','Roka Ceremony','Pre-Wedding','Sagai / Ring Ceremony','Mehndi / Haldi','Cocktail','Baby Shower','Party','Other'];
  const venueTypes=['','Banquet Hall','Farmhouse','Hotel','Resort','Lawn','Party Hall','Restaurant'];
  const sources=['','Website','WhatsApp','Phone Call','Google Search','Instagram','Facebook','Referral','Direct Enquiry','Venue Partner','Email','Advertisement','Other'];
- const food=['','Veg','Non-Veg','Both'];
+ const food=["","Veg","Non-Veg","Both","Lunch [Veg]","Lunch + IMFL [Veg]","Lunch + FL [Veg]","Lunch [Non-Veg]","Lunch + IMFL [Non-Veg]","Lunch + FL [Non-Veg]","Dinner [Veg]","Dinner + IMFL [Veg]","Dinner + FL [Veg]","Dinner [Non-Veg]","Dinner + IMFL [Non-Veg]","Dinner + FL [Non-Veg]","High Tea [Veg]","High Tea [Non-Veg]","Kitty Party [Veg]","Kitty Party [Veg + IMFL]","Kitty Party [Non-Veg]","Kitty Party [Non-Veg + IMFL]","Kids Birthday Party Lunch [Veg]","Kids Birthday Party Lunch [Non-Veg]","Kids Birthday Party Dinner [Veg]","Kids Birthday Party Dinner [Non-Veg]"];
  const choices={source:sources,occasion:events,location:locations,food_preference:food,status:statuses};
  const fields=[
   ['customer_name','Customer name','text'],['mobile','Mobile','tel'],['email','Email','email'],['source','Lead source','text'],
