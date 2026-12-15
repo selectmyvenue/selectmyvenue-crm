@@ -12,6 +12,14 @@ const tick=()=>new Promise(r=>setTimeout(r,30));
  w.eval(core+'\n'+integration+`\nwindow.auditCore={setLead(l){allLeads=[l];currentLead=l;assignmentCurrentLead=l},clearLead(){currentLead=null;assignmentCurrentLead=null},setRows(v){assignmentVenueRows=v},setAssignments(a){allVenueAssignments=a},setVenueDetails(v){assignedVenueDetails=v},customerMessage:buildCustomerAssignmentMessage,setSearch(s){assignmentSearch=s},render(){renderAssignmentVenues()},save:saveVenueAssignments,setClient(c){supabaseClient=c},setup:setupVenueAssignment,setSave(fn){saveModalChanges=fn},setOpen(fn){openVenueAssignmentModal=fn},quiet(){loadVenueAssignments=async()=>{};applyFilters=()=>{}},setLatest(l){allLeads=[l]},getLead(){return assignmentCurrentLead}};`);
  await tick();const a=w.audit,c=w.auditCore;a.boot();
  w.eval(fs.readFileSync(path.join(root,'smv-smart-match-desk.js'),'utf8'));
+ await check('Named outdoor space capacity, exact dinner price and road distance are used',()=>{
+   const lead={location:'Gurgaon',preferred_area:'Sector 29',occasion:'Wedding',event_date:'2027-02-01',guests:150,food_preference:'Dinner Veg',budget_per_person:1500,outdoor_preferred:true,preferred_latitude:28.469,preferred_longitude:77.069,__smvLocationOptionPoints:{'sector 29':{lat:28.469,lon:77.069}}};
+   const venue={id:'space',venue_name:'Example venue',city:'Gurgaon',area:'Sector 29',capacity_max:500,food_veg:true,price_min_per_person:900,outdoor_available:true,event_types:['Wedding'],latitude:28.479,longitude:77.079,__smvRoadOriginKey:'28.46900,77.06900',__smvRoadKm:4.2,__smvRoadMin:12,public_profile_details:{dinnerVeg:1400,spaces:[{kind:'Indoor hall',name:'Hall',floating:500},{kind:'Lawn / garden',name:'Garden',floating:200}]}};
+   const m=a.smartMatch(venue,lead);assert.equal(m.distanceMode,'road');assert.equal(m.distanceKm,4.2);assert.equal(m.roadMinutes,12);assert.equal(m.packagePrice,1400);assert.equal(m.matchedSpace.name,'Garden');assert.equal(m.hardFail,false);
+   assert.equal(a.smartMatch({...venue,public_profile_details:{...venue.public_profile_details,dinnerVeg:2500}},lead).hardFail,true);
+   assert.equal(a.smartMatch(venue,{...lead,guests:300}).hardFail,true);
+   const unknown=a.smartMatch({...venue,public_profile_details:{}},lead);assert(unknown.warnings.some(w=>/Meal package price unknown/.test(w)));
+ });
  await check('Shared Business OS desk uses original matching evidence and score',()=>{
    const l={location:'Gurgaon',occasion:'Wedding',guests:150,food_preference:'Non-Veg',rooms_required:20,budget_per_person:1500};
    const v={id:'shared',venue_name:'Example venue',city:'Gurgaon',area:'Sector 29',venue_status:'approved',verification_status:'verified',capacity_max:300,event_types:['Wedding'],room_count:25,food_non_veg:true,price_min_per_person:1200};

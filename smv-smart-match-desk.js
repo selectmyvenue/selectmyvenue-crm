@@ -11,8 +11,8 @@ function sharedEngine(){const engine=window.SMVMatchingEngine;if(!engine)throw n
 function adaptMatch(lead,venue,m){
  const engine=sharedEngine(),verified=norm(venue.venue_status)==="approved"&&norm(venue.verification_status)==="verified";
  const planBlocked=["paused","cancelled"].includes(norm(venue.plan_status));
- const cap=Number(venue.capacity_max)||0,min=Number(venue.capacity_min)||0,guests=Number(m.spec?.guests)||0;
- const pp=Number(venue.price_min_per_person)||0,budget=Number(m.spec?.budget)||((Number(m.spec?.totalBudget)||0)/Math.max(1,guests));
+ const cap=Number(m.effectiveCapacity??venue.capacity_max)||0,min=Number(venue.capacity_min)||0,guests=Number(m.spec?.guests)||0;
+ const pp=Number(m.packagePrice||venue.price_min_per_person)||0,budget=Number(m.spec?.budget)||((Number(m.spec?.totalBudget)||0)/Math.max(1,guests));
  const blockers=[...(!verified?["Venue is not both approved and verified"]:[]),...(planBlocked?["Partner plan is paused or cancelled"]:[]),...(m.hardFail?m.warnings.filter(w=>/mismatch|exceeds/i.test(w)):[])];
  const warnings=[...new Set([...m.warnings,...engine.readiness(lead,venue),...(budget&&Number(venue.price_max_per_person)>budget?["Some packages may exceed budget; confirm the final quote"]:[])])];
  return {score:m.score,confidence:m.dataConfidence,briefCompleteness:m.briefCompleteness,criticalMissing:m.criticalMissing||[],verified,eligible:verified&&!planBlocked&&!m.hardFail&&!m.insufficient,reasons:m.reasons,warnings,blockers,capacity:cap||null,capacityFit:guests>0&&cap>=guests&&(!min||guests>=min),pricePerPerson:pp||null,priceFit:!!pp&&!!budget&&pp<=budget,locationFit:m.locationMatch,tier:engine.tier(m),distanceKm:m.distanceKm,distanceMode:m.distanceMode,availability:"confirmation_required"};
