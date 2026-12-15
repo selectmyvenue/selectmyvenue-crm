@@ -85,102 +85,14 @@
     vertical-align:middle!important;
   }
 
-  /* All 13 customer-enquiry fields fit inside the desktop viewport. */
-  body .crm-app .leads-table th:nth-child(1), body .crm-app .leads-table td:nth-child(1){width:9%!important}
-  body .crm-app .leads-table th:nth-child(2), body .crm-app .leads-table td:nth-child(2){width:10%!important}
-  body .crm-app .leads-table th:nth-child(3), body .crm-app .leads-table td:nth-child(3){width:10%!important}
-  body .crm-app .leads-table th:nth-child(4), body .crm-app .leads-table td:nth-child(4){width:10%!important}
-  body .crm-app .leads-table th:nth-child(5), body .crm-app .leads-table td:nth-child(5){width:6%!important}
-  body .crm-app .leads-table th:nth-child(6), body .crm-app .leads-table td:nth-child(6){width:8%!important}
-  body .crm-app .leads-table th:nth-child(7), body .crm-app .leads-table td:nth-child(7){width:8.5%!important}
-  body .crm-app .leads-table th:nth-child(8), body .crm-app .leads-table td:nth-child(8){width:5.5%!important;text-align:center!important}
-  body .crm-app .leads-table th:nth-child(9), body .crm-app .leads-table td:nth-child(9){width:6%!important}
-  body .crm-app .leads-table th:nth-child(10),body .crm-app .leads-table td:nth-child(10){width:9%!important;text-align:center!important}
-  body .crm-app .leads-table th:nth-child(11),body .crm-app .leads-table td:nth-child(11){width:5%!important;text-align:center!important}
-  body .crm-app .leads-table th:nth-child(12),body .crm-app .leads-table td:nth-child(12){width:6%!important;text-align:center!important}
-  body .crm-app .leads-table th:nth-child(13),body .crm-app .leads-table td:nth-child(13){width:7%!important;text-align:center!important}
-
+  /* Current Master CRM has 15 fields. Their final widths are defined below. */
   body .crm-app .leads-table th{
     font-size:9.6px!important;
     letter-spacing:.035em!important;
-    white-space:nowrap!important;
-    overflow:hidden!important;
-    text-overflow:clip!important;
   }
   body .crm-app .leads-table td{
     font-size:11.4px!important;
     line-height:1.24!important;
-  }
-
-  /* Content-aware behaviour: readable like an Excel sheet, without hiding useful values. */
-  body .crm-app .leads-table td:nth-child(2){
-    display:table-cell!important;
-    white-space:nowrap!important;
-    overflow:visible!important;
-    text-overflow:clip!important;
-    overflow-wrap:normal!important;
-    word-break:normal!important;
-    padding-left:10px!important;
-    padding-right:10px!important;
-  }
-  body .crm-app .leads-table td:nth-child(3){white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
-  body .crm-app .leads-table td:nth-child(4),
-  body .crm-app .leads-table td:nth-child(6),
-  body .crm-app .leads-table td:nth-child(9){
-    white-space:normal!important;
-    overflow:visible!important;
-    text-overflow:clip!important;
-    overflow-wrap:anywhere!important;
-    word-break:normal!important;
-    line-height:1.25!important;
-  }
-  body .crm-app .leads-table td:nth-child(5),
-  body .crm-app .leads-table td:nth-child(7){
-    white-space:nowrap!important;
-    overflow:hidden!important;
-    text-overflow:ellipsis!important;
-  }
-  body .crm-app .leads-table td:nth-child(4) .crm-inline-field,
-  body .crm-app .leads-table td:nth-child(4) .inline-display,
-  body .crm-app .leads-table td:nth-child(4) .crm-inline-editor,
-  body .crm-app .leads-table td:nth-child(9) .crm-inline-field,
-  body .crm-app .leads-table td:nth-child(9) .inline-display,
-  body .crm-app .leads-table td:nth-child(9) .crm-inline-editor{
-    width:100%!important;
-    max-width:100%!important;
-    min-width:0!important;
-    white-space:normal!important;
-  }
-
-  /* Location gets protected space and may wrap to a second line. */
-  body .crm-app .leads-table th:nth-child(9),
-  body .crm-app .leads-table td:nth-child(9){
-    overflow:visible!important;
-    text-overflow:clip!important;
-    white-space:normal!important;
-    overflow-wrap:anywhere!important;
-    word-break:normal!important;
-  }
-
-  /* Preserve the existing premium inline status editor exactly as a working field. */
-  body .crm-app .leads-table td:nth-child(10){
-    overflow:visible!important;
-    white-space:nowrap!important;
-  }
-  body .crm-app .leads-table td:nth-child(10) .crm-status-inline-field{
-    display:block!important;
-    width:100%!important;
-    max-width:100%!important;
-    min-width:0!important;
-    position:relative!important;
-    pointer-events:auto!important;
-  }
-  body .crm-app .leads-table td:nth-child(10) .crm-status-badge,
-  body .crm-app .leads-table td:nth-child(10) .status-badge,
-  body .crm-app .leads-table td:nth-child(10) .inline-display{
-    max-width:100%!important;
-    white-space:nowrap!important;
-    position:relative!important;
   }
 
   /* Comment remains compact: blank = one subtle +, saved = Y + view + edit. */
@@ -205,35 +117,6 @@
     background:#eef8f5!important;
   }
 
-  /* Details + Assign are always present at the right end, inside their own columns. */
-  body .crm-app .leads-table td:nth-child(12),
-  body .crm-app .leads-table td:nth-child(13){
-    overflow:visible!important;
-    white-space:nowrap!important;
-  }
-  body .crm-app .leads-table td:nth-child(12) .view-lead-btn{
-    display:inline-flex!important;
-    width:calc(100% - 6px)!important;
-    min-width:0!important;
-    max-width:92px!important;
-    height:31px!important;
-    padding:0 5px!important;
-    align-items:center!important;
-    justify-content:center!important;
-    font-size:9.6px!important;
-  }
-  body .crm-app .leads-table td:nth-child(13) .venue-assign-btn{
-    display:inline-flex!important;
-    width:calc(100% - 6px)!important;
-    min-width:0!important;
-    max-width:104px!important;
-    height:31px!important;
-    padding:0 5px!important;
-    align-items:center!important;
-    justify-content:center!important;
-    gap:3px!important;
-    font-size:9.6px!important;
-  }
   body .crm-app .leads-table .venue-assignment-count{
     min-width:20px!important;
     height:20px!important;
@@ -241,6 +124,92 @@
     font-size:9px!important;
   }
 }
+
+/* Final 15-column contract: isolated from legacy CRM/venue/employee layouts. */
+@media (min-width:761px){
+  #smvMasterEnquiriesTable{width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed!important}
+  #smvMasterEnquiriesTable thead th,#smvMasterEnquiriesTable tbody td{
+    display:table-cell!important;box-sizing:border-box!important;min-width:0!important;
+    padding:8px 5px!important;vertical-align:middle!important;overflow:hidden!important;
+    white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;
+    text-overflow:clip!important;line-height:1.3!important;
+  }
+  #smvMasterEnquiriesTable thead th:nth-child(1),#smvMasterEnquiriesTable tbody td:nth-child(1):not([colspan]){width:8%!important;min-width:0!important;max-width:none!important}
+  #smvMasterEnquiriesTable thead th:nth-child(2),#smvMasterEnquiriesTable tbody td:nth-child(2):not([colspan]){width:8.5%!important;min-width:0!important;max-width:none!important}
+  #smvMasterEnquiriesTable thead th:nth-child(3),#smvMasterEnquiriesTable tbody td:nth-child(3):not([colspan]){width:9%!important;min-width:0!important;max-width:none!important}
+  #smvMasterEnquiriesTable thead th:nth-child(4),#smvMasterEnquiriesTable tbody td:nth-child(4):not([colspan]){width:7%!important;min-width:0!important;max-width:none!important}
+  #smvMasterEnquiriesTable thead th:nth-child(5),#smvMasterEnquiriesTable tbody td:nth-child(5):not([colspan]){width:5.5%!important;min-width:0!important;max-width:none!important}
+  #smvMasterEnquiriesTable thead th:nth-child(6),#smvMasterEnquiriesTable tbody td:nth-child(6):not([colspan]){width:6%!important;min-width:0!important;max-width:none!important}
+  #smvMasterEnquiriesTable thead th:nth-child(7),#smvMasterEnquiriesTable tbody td:nth-child(7):not([colspan]){width:6.5%!important;min-width:0!important;max-width:none!important}
+  #smvMasterEnquiriesTable thead th:nth-child(8),#smvMasterEnquiriesTable tbody td:nth-child(8):not([colspan]){width:3.5%!important;min-width:0!important;max-width:none!important}
+  #smvMasterEnquiriesTable thead th:nth-child(9),#smvMasterEnquiriesTable tbody td:nth-child(9):not([colspan]){width:5%!important;min-width:0!important;max-width:none!important}
+  #smvMasterEnquiriesTable thead th:nth-child(10),#smvMasterEnquiriesTable tbody td:nth-child(10):not([colspan]){width:10%!important;min-width:0!important;max-width:none!important}
+  #smvMasterEnquiriesTable thead th:nth-child(11),#smvMasterEnquiriesTable tbody td:nth-child(11):not([colspan]){width:6%!important;min-width:0!important;max-width:none!important}
+  #smvMasterEnquiriesTable thead th:nth-child(12),#smvMasterEnquiriesTable tbody td:nth-child(12):not([colspan]){width:7%!important;min-width:0!important;max-width:none!important}
+  #smvMasterEnquiriesTable thead th:nth-child(13),#smvMasterEnquiriesTable tbody td:nth-child(13):not([colspan]){width:5.5%!important;min-width:0!important;max-width:none!important}
+  #smvMasterEnquiriesTable thead th:nth-child(14),#smvMasterEnquiriesTable tbody td:nth-child(14):not([colspan]){width:5.5%!important;min-width:0!important;max-width:none!important}
+  #smvMasterEnquiriesTable thead th:nth-child(15),#smvMasterEnquiriesTable tbody td:nth-child(15):not([colspan]){width:7%!important;min-width:0!important;max-width:none!important}
+  #smvMasterEnquiriesTable thead th{font-size:10px!important;letter-spacing:.025em!important;text-align:center!important}
+  #smvMasterEnquiriesTable tbody td{font-size:11.5px!important}
+  #smvMasterEnquiriesTable tbody td:nth-child(-n+7){text-align:left!important}
+  #smvMasterEnquiriesTable tbody td:nth-child(n+8){text-align:center!important}
+  #smvMasterEnquiriesTable .crm-inline-field,#smvMasterEnquiriesTable .inline-display,#smvMasterEnquiriesTable .crm-inline-editor,
+  #smvMasterEnquiriesTable .customer-cell strong,#smvMasterEnquiriesTable .smv-compact-source{
+    display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;
+    box-sizing:border-box!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;
+    text-overflow:clip!important;overflow:hidden!important;line-height:1.3!important;
+  }
+  #smvMasterEnquiriesTable .crm-inline-field.editing,#smvMasterEnquiriesTable .crm-inline-field.editing .crm-inline-editor{
+    width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important;
+  }
+  #smvMasterEnquiriesTable .lead-food-cell .crm-inline-field,
+  #smvMasterEnquiriesTable .lead-food-cell .inline-display{
+    display:block!important;position:static!important;inset:auto!important;transform:none!important;
+    height:auto!important;min-height:0!important;max-height:none!important;
+    width:100%!important;min-width:0!important;max-width:100%!important;
+    padding:0!important;margin:0!important;border:0!important;
+    white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;
+    text-overflow:clip!important;overflow:visible!important;-webkit-line-clamp:unset!important;
+    font-weight:600!important;line-height:1.35!important;
+  }
+  #smvMasterEnquiriesTable .lead-food-cell{height:auto!important;max-height:none!important;white-space:normal!important;overflow-wrap:anywhere!important}
+  #smvMasterEnquiriesTable .lead-food-cell .crm-inline-field.editing{padding:0!important}
+  #smvMasterEnquiriesTable .lead-food-cell .crm-inline-editor{height:auto!important;min-height:30px!important;max-height:none!important;min-width:0!important}
+  #smvMasterEnquiriesTable .crm-status-badge,#smvMasterEnquiriesTable .status-badge{
+    display:inline-flex!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;
+    white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;line-height:1.2!important;
+    padding:5px 6px!important;font-size:10.5px!important;text-align:center!important;height:auto!important;
+  }
+  #smvMasterEnquiriesTable .crm-comment-cell{display:flex!important;align-items:center!important;justify-content:center!important;gap:2px!important;flex-wrap:wrap!important;max-width:100%!important;min-width:0!important}
+  #smvMasterEnquiriesTable .crm-comment-cell .comment-icon-btn,#smvMasterEnquiriesTable .comment-add-btn{width:20px!important;min-width:0!important;max-width:20px!important;flex:0 0 20px!important;height:24px!important;padding:0!important;margin:0!important}
+  #smvMasterEnquiriesTable td.action-column{padding:6px 4px!important;overflow:hidden!important}
+  #smvMasterEnquiriesTable .view-lead-btn,#smvMasterEnquiriesTable .venue-assign-btn{
+    display:inline-flex!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;
+    align-items:center!important;justify-content:center!important;flex-wrap:wrap!important;gap:3px!important;
+    min-height:32px!important;height:auto!important;padding:6px 3px!important;margin:0!important;
+    white-space:normal!important;overflow-wrap:normal!important;line-height:1.15!important;font-size:11px!important;
+  }
+  #smvMasterEnquiriesTable td.assign-action-cell .venue-assign-btn{
+    position:static!important;inset:auto!important;transform:none!important;
+    flex-wrap:nowrap!important;white-space:nowrap!important;gap:2px!important;
+    padding:5px 2px!important;margin:0!important;min-width:0!important;max-width:100%!important;
+    height:auto!important;max-height:none!important;box-sizing:border-box!important;
+  }
+  #smvMasterEnquiriesTable td.assign-action-cell .assign-icon{display:none!important}
+  #smvMasterEnquiriesTable td.assign-action-cell .venue-assign-btn span{flex:0 1 auto!important;min-width:0!important;white-space:nowrap!important}
+  #smvMasterEnquiriesTable .venue-assignment-count{min-width:16px!important;height:16px!important;padding:0 3px!important;font-size:9px!important;flex:0 0 auto!important}
+}
+@media (min-width:1100px) and (max-width:1450px){
+  #smvMasterEnquiriesTable thead th,#smvMasterEnquiriesTable tbody td{padding-left:3px!important;padding-right:3px!important}
+  #smvMasterEnquiriesTable tbody td{font-size:10.5px!important}
+  #smvMasterEnquiriesTable .crm-status-badge,#smvMasterEnquiriesTable .status-badge{font-size:10px!important;padding:4px!important}
+  #smvMasterEnquiriesTable .view-lead-btn,#smvMasterEnquiriesTable .venue-assign-btn{font-size:10px!important}
+}
+@media (min-width:761px) and (max-width:1099px){
+  #smvMasterEnquiriesScroll{overflow-x:auto!important;max-width:100%!important}
+  #smvMasterEnquiriesTable{width:1200px!important;min-width:1200px!important;max-width:none!important}
+}
+
 `;
       document.head.appendChild(style);
     }else if(document.head.lastElementChild!==style){
