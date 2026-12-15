@@ -73,7 +73,33 @@ export async function testWorkspaces(browser){
          await page.waitForFunction(()=>document.title.endsWith(' · SMV'));
          await page.waitForSelector(selector,{state:'visible'});
          if(space!=='enquiries')assert.equal(await page.locator('.crm-main').isVisible(),false,space+' should hide enquiries');
-         else await page.waitForSelector('#leadsTableBody tr');
+         else {
+           await page.waitForSelector('#smvMasterEnquiriesTable .crm-lead-row');
+           await page.waitForSelector('#smvLead13ColumnFinalLayout',{state:'attached'});
+           await page.evaluate(()=>{
+             const food=document.querySelector('#smvMasterEnquiriesTable .lead-food-cell .inline-display');
+             const status=document.querySelector('#smvMasterEnquiriesTable .crm-status-badge');
+             food.textContent='Kids Birthday Party Dinner [Non-Veg]';
+             status.textContent='Not Interested';
+           });
+           for(const desktop of [1280,1365,1440,1920]){
+             await page.setViewportSize({width:desktop,height:844});
+             const layout=await page.evaluate(()=>{
+               const table=document.querySelector('#smvMasterEnquiriesTable');
+               const row=table.querySelector('.crm-lead-row');
+               const cells=[...row.cells],food=cells[9].querySelector('.inline-display'),status=cells[11].querySelector('.crm-status-badge');
+               const rect=table.getBoundingClientRect();
+               const contained=(node,cell)=>{const r=node.getBoundingClientRect(),c=cell.getBoundingClientRect();return r.left>=c.left-1&&r.right<=c.right+1&&r.top>=c.top-1&&r.bottom<=c.bottom+1&&node.scrollWidth<=node.clientWidth+2&&node.scrollHeight<=node.clientHeight+2;};
+               return {columns:cells.length,right:rect.right,food:contained(food,cells[9]),status:contained(status,cells[11]),details:contained(cells[13].querySelector('button'),cells[13]),assign:contained(cells[14].querySelector('button'),cells[14]),foodWrap:getComputedStyle(food).whiteSpace};
+             });
+             assert.equal(layout.columns,15);
+             assert(layout.right<=desktop+1,'Master table off screen '+desktop+': '+JSON.stringify(layout));
+             assert(layout.food&&layout.status&&layout.details&&layout.assign,'Master cell clipping '+desktop+': '+JSON.stringify(layout));
+             assert.equal(layout.foodWrap,'normal');
+           }
+           await page.setViewportSize({width:1365,height:844});
+           console.log('PASS Master 15-column table, long food and status, visible actions at 1280–1920px');
+         }
          assert.deepEqual(errors,[]);
          console.log('PASS standalone '+space);
        }
