@@ -84,12 +84,13 @@ export async function testWorkspaces(browser){
            });
            for(const desktop of [1280,1365,1440,1920]){
              await page.setViewportSize({width:desktop,height:844});
+             await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
              const layout=await page.evaluate(()=>{
                const table=document.querySelector('#smvMasterEnquiriesTable');
                const row=table.querySelector('.crm-lead-row');
                const cells=[...row.cells],food=cells[9].querySelector('.inline-display'),status=cells[11].querySelector('.crm-status-badge');
                const rect=table.getBoundingClientRect();
-               const contained=(node,cell)=>{const r=node.getBoundingClientRect(),c=cell.getBoundingClientRect();return r.left>=c.left-1&&r.right<=c.right+1&&r.top>=c.top-1&&r.bottom<=c.bottom+1&&node.scrollWidth<=node.clientWidth+2&&node.scrollHeight<=node.clientHeight+2;};
+               const contained=(node,cell)=>{const r=node.getBoundingClientRect(),c=cell.getBoundingClientRect();const ok=r.left>=c.left-1&&r.right<=c.right+1&&r.top>=c.top-1&&r.bottom<=c.bottom+1&&node.scrollWidth<=node.clientWidth+2&&node.scrollHeight<=node.clientHeight+2;if(!ok)console.log('Cell geometry',node.className,JSON.stringify({rect:r.toJSON(),cell:c.toJSON(),client:[node.clientWidth,node.clientHeight],scroll:[node.scrollWidth,node.scrollHeight]}));return ok;};
                return {columns:cells.length,right:rect.right,food:contained(food,cells[9]),status:contained(status,cells[11]),details:contained(cells[13].querySelector('button'),cells[13]),assign:contained(cells[14].querySelector('button'),cells[14]),foodWrap:getComputedStyle(food).whiteSpace};
              });
              assert.equal(layout.columns,15);
