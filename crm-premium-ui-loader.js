@@ -134,13 +134,13 @@
     white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;
     text-overflow:clip!important;line-height:1.3!important;
   }
-  #smvMasterEnquiriesTable thead th:nth-child(1),#smvMasterEnquiriesTable tbody td:nth-child(1):not([colspan]){width:8.5%!important;min-width:0!important;max-width:none!important}
+  #smvMasterEnquiriesTable thead th:nth-child(1),#smvMasterEnquiriesTable tbody td:nth-child(1):not([colspan]){width:8%!important;min-width:0!important;max-width:none!important}
   #smvMasterEnquiriesTable thead th:nth-child(2),#smvMasterEnquiriesTable tbody td:nth-child(2):not([colspan]){width:8.5%!important;min-width:0!important;max-width:none!important}
   #smvMasterEnquiriesTable thead th:nth-child(3),#smvMasterEnquiriesTable tbody td:nth-child(3):not([colspan]){width:9%!important;min-width:0!important;max-width:none!important}
-  #smvMasterEnquiriesTable thead th:nth-child(4),#smvMasterEnquiriesTable tbody td:nth-child(4):not([colspan]){width:7.5%!important;min-width:0!important;max-width:none!important}
+  #smvMasterEnquiriesTable thead th:nth-child(4),#smvMasterEnquiriesTable tbody td:nth-child(4):not([colspan]){width:7%!important;min-width:0!important;max-width:none!important}
   #smvMasterEnquiriesTable thead th:nth-child(5),#smvMasterEnquiriesTable tbody td:nth-child(5):not([colspan]){width:5.5%!important;min-width:0!important;max-width:none!important}
   #smvMasterEnquiriesTable thead th:nth-child(6),#smvMasterEnquiriesTable tbody td:nth-child(6):not([colspan]){width:6%!important;min-width:0!important;max-width:none!important}
-  #smvMasterEnquiriesTable thead th:nth-child(7),#smvMasterEnquiriesTable tbody td:nth-child(7):not([colspan]){width:7%!important;min-width:0!important;max-width:none!important}
+  #smvMasterEnquiriesTable thead th:nth-child(7),#smvMasterEnquiriesTable tbody td:nth-child(7):not([colspan]){width:6.5%!important;min-width:0!important;max-width:none!important}
   #smvMasterEnquiriesTable thead th:nth-child(8),#smvMasterEnquiriesTable tbody td:nth-child(8):not([colspan]){width:3.5%!important;min-width:0!important;max-width:none!important}
   #smvMasterEnquiriesTable thead th:nth-child(9),#smvMasterEnquiriesTable tbody td:nth-child(9):not([colspan]){width:5%!important;min-width:0!important;max-width:none!important}
   #smvMasterEnquiriesTable thead th:nth-child(10),#smvMasterEnquiriesTable tbody td:nth-child(10):not([colspan]){width:10%!important;min-width:0!important;max-width:none!important}
@@ -148,7 +148,7 @@
   #smvMasterEnquiriesTable thead th:nth-child(12),#smvMasterEnquiriesTable tbody td:nth-child(12):not([colspan]){width:7%!important;min-width:0!important;max-width:none!important}
   #smvMasterEnquiriesTable thead th:nth-child(13),#smvMasterEnquiriesTable tbody td:nth-child(13):not([colspan]){width:5.5%!important;min-width:0!important;max-width:none!important}
   #smvMasterEnquiriesTable thead th:nth-child(14),#smvMasterEnquiriesTable tbody td:nth-child(14):not([colspan]){width:5.5%!important;min-width:0!important;max-width:none!important}
-  #smvMasterEnquiriesTable thead th:nth-child(15),#smvMasterEnquiriesTable tbody td:nth-child(15):not([colspan]){width:5.5%!important;min-width:0!important;max-width:none!important}
+  #smvMasterEnquiriesTable thead th:nth-child(15),#smvMasterEnquiriesTable tbody td:nth-child(15):not([colspan]){width:7%!important;min-width:0!important;max-width:none!important}
   #smvMasterEnquiriesTable thead th{font-size:10px!important;letter-spacing:.025em!important;text-align:center!important}
   #smvMasterEnquiriesTable tbody td{font-size:11.5px!important}
   #smvMasterEnquiriesTable tbody td:nth-child(-n+7){text-align:left!important}
@@ -162,7 +162,19 @@
   #smvMasterEnquiriesTable .crm-inline-field.editing,#smvMasterEnquiriesTable .crm-inline-field.editing .crm-inline-editor{
     width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important;
   }
-  #smvMasterEnquiriesTable .lead-food-cell .inline-display{font-weight:600!important;overflow:visible!important}
+  #smvMasterEnquiriesTable .lead-food-cell .crm-inline-field,
+  #smvMasterEnquiriesTable .lead-food-cell .inline-display{
+    display:block!important;position:static!important;inset:auto!important;transform:none!important;
+    height:auto!important;min-height:0!important;max-height:none!important;
+    width:100%!important;min-width:0!important;max-width:100%!important;
+    padding:0!important;margin:0!important;border:0!important;
+    white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;
+    text-overflow:clip!important;overflow:visible!important;-webkit-line-clamp:unset!important;
+    font-weight:600!important;line-height:1.35!important;
+  }
+  #smvMasterEnquiriesTable .lead-food-cell{height:auto!important;max-height:none!important;white-space:normal!important;overflow-wrap:anywhere!important}
+  #smvMasterEnquiriesTable .lead-food-cell .crm-inline-field.editing{padding:0!important}
+  #smvMasterEnquiriesTable .lead-food-cell .crm-inline-editor{height:auto!important;min-height:30px!important;max-height:none!important;min-width:0!important}
   #smvMasterEnquiriesTable .crm-status-badge,#smvMasterEnquiriesTable .status-badge{
     display:inline-flex!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;
     white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;line-height:1.2!important;
@@ -177,6 +189,14 @@
     min-height:32px!important;height:auto!important;padding:6px 3px!important;margin:0!important;
     white-space:normal!important;overflow-wrap:normal!important;line-height:1.15!important;font-size:11px!important;
   }
+  #smvMasterEnquiriesTable td.assign-action-cell .venue-assign-btn{
+    position:static!important;inset:auto!important;transform:none!important;
+    flex-wrap:nowrap!important;white-space:nowrap!important;gap:2px!important;
+    padding:5px 2px!important;margin:0!important;min-width:0!important;max-width:100%!important;
+    height:auto!important;max-height:none!important;box-sizing:border-box!important;
+  }
+  #smvMasterEnquiriesTable td.assign-action-cell .assign-icon{display:none!important}
+  #smvMasterEnquiriesTable td.assign-action-cell .venue-assign-btn span{flex:0 1 auto!important;min-width:0!important;white-space:nowrap!important}
   #smvMasterEnquiriesTable .venue-assignment-count{min-width:16px!important;height:16px!important;padding:0 3px!important;font-size:9px!important;flex:0 0 auto!important}
 }
 @media (min-width:1100px) and (max-width:1450px){
