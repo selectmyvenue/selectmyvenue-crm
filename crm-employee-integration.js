@@ -1151,5 +1151,72 @@ renderAssignmentSummary();};}catch(e){console.warn('Assignment renderer could no
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){installWhatsAppAssignment(false);rearmWhatsAppAssignment();}});
 })();
 
-(function(){if(document.body?.classList?.contains('employee-page'))return;const KEY='smvVenueDraftV1';let timer,restoring=false;const modal=()=>document.getElementById('venueModal'),form=()=>document.getElementById('venueForm')||modal()?.querySelector('form');function save(){if(restoring||!modal()||modal().hidden)return;const d={};form()?.querySelectorAll('input:not([type=file]),select,textarea').forEach(e=>{if(!e.id&&!e.name)return;d[e.id||e.name]=(e.type==='checkbox'||e.type==='radio')?e.checked:e.value;});try{localStorage.setItem(KEY,JSON.stringify(d));}catch(_){}}function restore(){let d;try{d=JSON.parse(localStorage.getItem(KEY)||'null');}catch(_){}if(!d||document.getElementById('venueId')?.value)return;restoring=true;Object.entries(d).forEach(([k,v])=>{const e=document.getElementById(k);if(!e)return;if(e.type==='checkbox'||e.type==='radio')e.checked=!!v;else if(!e.value)e.value=v;});restoring=false;}document.addEventListener('input',e=>{if(e.target.closest?.('#venueModal')){clearTimeout(timer);timer=setTimeout(save,350);}},true);document.addEventListener('change',e=>{if(e.target.closest?.('#venueModal'))save();},true);document.addEventListener('click',e=>{const m=modal();if(!m||m.hidden)return;if(e.target===m){e.preventDefault();e.stopImmediatePropagation();}},true);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal()&&!modal().hidden){e.preventDefault();e.stopImmediatePropagation();}},true);const watch=()=>{const m=modal();if(m)new MutationObserver(()=>{if(!m.hidden)setTimeout(restore,50);}).observe(m,{attributes:true,attributeFilter:['hidden']});};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',watch):watch();window.addEventListener('beforeunload',save);
+(function draft(){
+ if(document.body?.classList.contains('employee-page'))return;
+ const key='smvVenueDraftV1',by=id=>document.getElementById(id);
+ const modal=by('venueModal'),form=by('venueForm'),bar=by('smvRestore');
+ if(!modal||!form||!bar)return;
+ const isNew=()=>!modal.hidden&&!by('venueId').value&&!modal.classList.contains('venue-readonly-mode');
+ const fields=()=>Array.from(form.querySelectorAll('input[id],select[id],textarea[id]')).filter(f=>f.type!=='file'&&f.type!=='hidden'&&f.id.startsWith('venue')||f.id.startsWith('smvArea'));
+ const selected=selector=>Array.from(form.querySelectorAll(selector+' input:checked'),el=>el.value);
+ function get(){
+   try{
+     const r=JSON.parse(localStorage.getItem(key));
+     return r&&!r.venueId&&r.venueName?.trim()?r:null;
+   }catch{return null;}
+ }
+ let dirty=false,timer;
+ function save(){
+   if(!dirty||!isNew()||!by('venueName').value.trim()||form.getAttribute('aria-busy')==='true')return;
+   const row={};
+   for(const f of fields())row[f.id]=f.type==='checkbox'?f.checked:f.value;
+   row.smvSpaces=window.SMVSpaceEditor?.collect();
+   row.smvEvents=selected('#venueEventTypes');
+   row.smvChecks=selected('#venueOptionalFeatures');
+   row.venueDescription=window.SMVVenueDescription?.getHtml?.()||row.venueDescription;
+   try{localStorage.setItem(key,JSON.stringify(row));}catch{}
+ }
+ function touch(){
+   if(!isNew())return;
+   dirty=true;
+   bar.hidden=true;
+   clearTimeout(timer);
+   timer=setTimeout(save,350);
+ }
+ function discard(){
+   dirty=false;
+   clearTimeout(timer);
+   bar.hidden=true;
+   try{localStorage.removeItem(key);}catch{}
+ }
+ by('smvDiscardDraft').onclick=discard;
+ by('smvRestoreDraft').onclick=()=>{
+   const row=get();
+   if(!row||!isNew()||dirty)return;
+   form.dataset.smvCreateMode='edited';
+   for(const field of fields()){
+     if(!Object.prototype.hasOwnProperty.call(row,field.id))continue;
+     if(['venueStatus','venueVerification','venuePublicListing','venueFeatured'].includes(field.id))continue;
+     if(field.type==='checkbox')field.checked=!!row[field.id];
+     else field.value=row[field.id];
+   }
+   window.SMVVenueDescription?.setValue?.(row.venueDescription||'');
+   if(Array.isArray(row.smvEvents))renderVenueEventTypes(row.smvEvents);
+   if(Array.isArray(row.smvChecks))setVenueOptionalFeatures(row.smvChecks);
+   window.SMVSpaceEditor?.reset({public_profile_details:row.smvSpaces});
+   by('venueRooms').dispatchEvent(new Event('change',{bubbles:true}));
+   touch();
+ };
+ form.addEventListener('input',touch);
+ form.addEventListener('change',touch);
+ form.addEventListener('click',e=>{if(e.target.closest('[data-add-space],.vp-remove,#smvUndoSpace'))touch();});
+ document.addEventListener('smv:venue-saved',()=>{if(form.dataset.smvSavingVenueId==='new')discard();});
+ new MutationObserver(()=>{
+   clearTimeout(timer);
+   dirty=false;
+   bar.hidden=!isNew()||!get();
+ }).observe(modal,{attributes:true,attributeFilter:['hidden']});
+ document.addEventListener('click',e=>{if(!modal.hidden&&e.target===modal){e.preventDefault();e.stopImmediatePropagation();}},true);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.hidden){e.preventDefault();e.stopImmediatePropagation();}},true);
+ window.addEventListener('beforeunload',save);
 })();

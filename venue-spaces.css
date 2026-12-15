@@ -1,0 +1,43 @@
+#venueModal .venue-modal-card{width:min(1010px,calc(100vw - 24px))!important;max-height:94vh!important;max-height:94dvh!important;overflow:auto!important;overscroll-behavior:contain;background:#fff!important;scroll-padding:70px 0 100px}
+#venueModal #venueForm{padding:0 clamp(14px,3vw,30px) 12px!important;min-width:0}
+#venueModal #venueForm .venue-form-section-title{font-size:12px!important;letter-spacing:.075em;color:#115c51!important;border-color:#dce8e4;margin-top:22px}
+#venueForm .vp-nav,#venueForm .vp-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#venueForm .vp-nav{position:sticky;top:0;z-index:15;background:white;padding:10px 0;border-bottom:1px solid #e0ece8}
+#venueModal #venueForm .vp-nav button,#venueModal #smvProfileEditor button{cursor:pointer;min-height:35px!important;width:auto!important;background:#fff!important;border:1px solid #b9d7cf!important;border-radius:9px!important;padding:7px 12px!important;font:600 12px/1.3 system-ui!important;color:#115246!important;white-space:nowrap}
+#venueModal #venueForm .vp-nav button:hover,#venueModal #smvProfileEditor .vp-tools button:hover{background:#e2f5ed!important}
+#venueModal #venueForm .venue-form-actions{position:sticky;bottom:0;background:#fff;z-index:14;padding:12px 0!important;box-shadow:0 -8px 16px #16382f08;display:flex;align-items:center}
+#venueModal #venueForm [hidden]{display:none!important}
+#venueModal #smvProfileEditor{margin:20px 0 12px;padding:clamp(12px,2vw,22px);background:linear-gradient(140deg,#eff9f5,#f5f8fb);border:1px solid #c6e1d8;border-radius:18px;color:#163e39}
+#smvProfileEditor .vp-intro{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#smvProfileEditor .vp-intro span{font:750 10px/1.4 system-ui;letter-spacing:.12em;color:#247664}
+#smvProfileEditor .vp-intro b{font:650 12px system-ui;background:#155f53;color:white;padding:6px 12px;border-radius:20px}
+#venueModal #smvProfileEditor h3{font:700 19px/1.35 system-ui!important;letter-spacing:-.02em;color:#103c34!important;margin:3px 0}
+#venueModal #smvProfileEditor #smvRates{margin-top:24px}
+#venueModal #smvProfileEditor p{font:400 13px/1.55 system-ui;color:#49635e;margin:6px 0 14px}
+#venueModal #smvProfileEditor #smvSpaceEmpty{margin:14px 0;border:1px dashed #a7ccc2;padding:12px;border-radius:10px}
+#venueModal #smvProfileEditor details,#venueModal #smvVenueAreaFeatures{display:block;background:#fff!important;margin:9px 0 0;border:1px solid #d2e2de;border-radius:12px;min-width:0;padding:0 14px!important}
+#venueModal #smvProfileEditor summary,#venueModal #smvVenueAreaFeatures summary{display:list-item;cursor:pointer;overflow-wrap:anywhere;font:650 14px/1.5 system-ui!important;padding:14px 0;color:#17483e!important}
+#smvProfileEditor summary small{float:right;font-weight:500;font-size:11px;color:#4d6b66;margin-left:6px}
+#smvProfileEditor .vp-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:4px 0 16px}
+#venueModal #smvProfileEditor .vp-field{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-end;min-width:0;gap:5px;text-transform:none!important;letter-spacing:0!important;font:600 12px/1.4 system-ui!important;color:#344e49!important}
+#smvProfileEditor .vp-wide{grid-column:span 2}
+#venueModal #smvProfileEditor .vp-field :is(input,select){box-sizing:border-box;width:100%!important;min-width:0!important;height:42px!important;border:1px solid #c9dbd6!important;background:#fff!important;border-radius:8px!important;color:#173a33!important;padding:8px 10px!important;font:400 14px system-ui!important}
+#venueModal #smvProfileEditor :focus-visible,#venueModal #venueForm .vp-nav :focus-visible{outline:3px solid #67b9a2!important;outline-offset:1px}
+#venueModal #smvProfileEditor button.vp-remove{color:#973835!important;border-color:#efccc7!important;margin:0 0 12px}
+#venueModal #smvVenueAreaFeatures .smv-area-grid{padding-bottom:14px}
+#venueModal #venueForm .smv-match-details,#venueModal #venueForm .smv-optional-features{padding:12px!important;border:1px solid #d7e6df;border-radius:12px;margin-top:12px}
+#venueModal #venueForm .smv-match-details summary,#venueModal #venueForm .smv-optional-features summary{cursor:pointer;color:#185948;font-size:12px;font-weight:700}
+#venueModal #venueForm #venueOptionalFeatures{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))!important}
+#venueModal #venueForm .venue-check-grid label{min-width:0;overflow-wrap:anywhere}
+#venueModal #venueForm .venue-check-grid input[type=checkbox]{width:17px!important;height:17px!important;min-height:17px!important;flex:none}
+#venueModal.venue-readonly-mode :is(.vp-tools,.vp-remove,.vp-nav){display:none!important}
+@media(max-width:760px){#smvProfileEditor .vp-fields{grid-template-columns:repeat(2,minmax(0,1fr))}#venueModal #venueForm .vp-nav{flex-wrap:nowrap;overflow-x:auto}#venueModal #venueForm .venue-form-grid{grid-template-columns:1fr!important}#venueModal #venueForm .venue-field{min-width:0}#venueModal #venueForm .venue-form-actions button{min-height:42px}}
+@media(max-width:540px){#smvProfileEditor .vp-fields{grid-template-columns:minmax(0,1fr)}#smvProfileEditor .vp-wide{grid-column:1}#smvProfileEditor summary small{display:block;float:none;margin:4px 0 0 14px}#venueModal #smvProfileEditor .vp-field :is(input,select){font-size:16px!important}#venueModal #venueForm .venue-check-grid,#venueModal #venueForm #venueEventTypes{grid-template-columns:repeat(2,minmax(0,1fr))!important}#venueModal #venueForm #venueOptionalFeatures{grid-template-columns:1fr!important}#venueModal #venueForm .smv-area-grid{grid-template-columns:1fr!important}}
+#smvProfileEditor .vp-photo{margin:0 0 10px}
+#smvProfileEditor .vp-photo button{margin:0 6px 6px 0}
+#smvProfileEditor .vp-thumbs{display:flex;flex-wrap:wrap;max-height:200px;overflow:auto}
+#venueModal #smvProfileEditor .vp-thumbs button{padding:3px!important}
+#venueModal #smvProfileEditor .vp-thumbs button[aria-pressed=true]{border:3px solid #187760!important}
+#smvProfileEditor .vp-thumbs img{width:88px;height:58px;object-fit:cover;display:block;border-radius:6px}
+
+#venueForm #smvRestore{background:#fff7df;border:1px solid #efdcaa;padding:10px 14px;border-radius:10px;font:600 13px system-ui;color:#624627}#smvRestore button{padding:8px 10px;color:#154c43;background:white;border:1px solid #b8cec8;border-radius:8px;cursor:pointer}

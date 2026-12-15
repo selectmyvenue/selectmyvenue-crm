@@ -85,7 +85,7 @@
     ====================================================== -->
 
     <script
-        src="crm.js?v=20261214-food-1"
+        src="crm.js?v=20261215-spaces-v1"
         defer
     ></script>
 <script defer src="smv-enterprise-assignment-center.js?v=20261110-enterprise-v2"></script>
@@ -95,7 +95,7 @@
 
     <script defer src="venue-media-manager.js?v=20261001-gallery-upload-fix-2"></script>
 
-    <script defer src="crm-employee-integration.js?v=20261214-food-1"></script>
+    <script defer src="crm-employee-integration.js?v=20261215-spaces-v1"></script>
     <script defer src="smv-business-os.js?v=20261211-premium-4"></script>
     <script defer src="smv-business-intelligence.js?v=20261107-bi-1"></script>
     <script defer src="smv-growth-quality-centre.js?v=20261109-gq-1"></script>
@@ -268,7 +268,9 @@
 .lead-pagination:has(#smvLeadQueue){display:flex!important;align-items:center;gap:8px;flex-wrap:wrap}
 #venueManagementSection .venue-toolbar:not([hidden]){display:grid!important;grid-template-columns:minmax(210px,1.6fr) repeat(4,minmax(135px,1fr))!important}
 @media(max-width:960px){#venueManagementSection .venue-toolbar:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))!important}#venueSearchInput{grid-column:1/-1}}
-</style></head>
+</style><link rel="stylesheet" href="venue-spaces.css?v=20261215-spaces-v1">
+<script defer src="venue-spaces.js?v=20261215-spaces-v1"></script>
+</head>
 
 
 <!-- Stage 7B.3: Final Action + Comment Polish -->
@@ -1039,8 +1041,10 @@
             <form id="venueForm" class="venue-form">
 
                 <input type="hidden" id="venueId">
+<div class="vp-tools" id="smvRestore" hidden><span>Unsaved new venue on this device</span><button type="button" id="smvRestoreDraft">Restore draft</button><button type="button" id="smvDiscardDraft">Discard draft</button></div>
+<nav class="vp-nav" aria-label="Venue form sections"><button type="button" data-jump="vpBasic">Basics</button><button type="button" data-jump="vpContact">Contact</button><button type="button" data-jump="vpLocation">Location</button><button type="button" data-jump="vpCapacity">Capacity</button><button type="button" data-jump="smvProfileEditor">Spaces</button><button type="button" data-jump="smvRates">Rates & rules</button><button type="button" data-jump="vpFeatures">Facilities</button><button type="button" data-jump="vpMedia">Media</button><button type="button" data-jump="vpStatus">Publish</button></nav>
 
-                <div class="venue-form-section-title">BASIC INFORMATION</div>
+                <div class="venue-form-section-title" id="vpBasic">BASIC INFORMATION</div>
 
                 <div class="venue-form-grid">
                     <div class="venue-field venue-field-wide">
@@ -1059,7 +1063,7 @@
                             <option>Farmhouse</option>
                             <option>Party Hall</option>
                             <option>Restaurant</option>
-                            <option>Other</option>
+                            <option>Rooftop</option><option>Terrace</option><option>Club</option><option>Café</option><option>Bar &amp; Lounge</option><option>Convention Centre</option><option>Conference Centre</option><option>Community Hall</option><option>Villa</option><option>Poolside</option><option>Garden</option><option>Co-working Space</option><option>Other</option>
                         </select>
                     </div>
 
@@ -1075,7 +1079,7 @@
                     </div>
                 </div>
 
-                <div class="venue-form-section-title">CONTACT</div>
+                <div class="venue-form-section-title" id="vpContact">CONTACT</div>
 
                 <div class="venue-form-grid">
                     <div class="venue-field">
@@ -1138,7 +1142,7 @@
                     </div>
                 </section>
 
-                <div class="venue-form-section-title">LOCATION</div>
+                <div class="venue-form-section-title" id="vpLocation">LOCATION</div>
 
                 <div class="venue-form-grid">
                     <div class="venue-field">
@@ -1167,7 +1171,7 @@
                     </div>
                 </div>
 
-                <div class="venue-form-section-title">VENUE DETAILS</div>
+                <div class="venue-form-section-title" id="vpCapacity">VENUE DETAILS</div>
 
                 <div class="venue-form-grid">
                     <div class="venue-field">
@@ -1197,12 +1201,29 @@
                     <label><input type="checkbox" id="venueDecoration"> Decoration</label>
                 </div>
 
-                <section id="smvVenueAreaFeatures" class="smv-area-features">
-                    <div class="smv-area-heading">
-                        <strong>LAWN &amp; OPEN AREA DETAILS</strong>
-                        <span>Select available facilities and enter confirmed guest capacity for each.</span>
-                    </div>
-                    <div class="smv-area-grid">
+                <section id="smvProfileEditor" aria-label="Public venue details">
+  <div class="vp-intro">
+    <div><span>PUBLIC PROFILE</span><h3>Event spaces</h3></div><b id="smvSpaceCount">0 spaces</b>
+  </div>
+  <p>Enter one space per hall, terrace or lawn. Only add confirmed details. Visitors can see these fields when this venue is published.</p>
+  <div class="vp-tools">
+    <button type="button" data-add-space="Indoor hall">+ Indoor</button>
+    <button type="button" data-add-space="Terrace / rooftop">+ Terrace</button>
+    <button type="button" data-add-space="Outdoor space">+ Outdoor</button>
+    <button type="button" data-add-space="Lawn / garden">+ Lawn</button>
+    <button type="button" data-add-space="Poolside">+ Poolside</button>
+    <button type="button" data-add-space="">+ Other space</button>
+  </div>
+  <div id="smvSpaceList"></div>
+  <p id="smvSpaceEmpty">Add a space above to specify its capacity, rental and setup.</p>
+  <button type="button" id="smvUndoSpace" hidden>Undo last removal</button>
+  <h3 id="smvRates">Packages &amp; policies</h3>
+  <p>Leave unknown rates blank. Enter 0 only for a confirmed free service. Detailed policies update the matching options below.</p>
+  <div id="smvPolicies"></div>
+</section>
+ <details id="smvVenueAreaFeatures" class="smv-area-features"><summary>General outdoor capacities · lawn, open area &amp; outdoor space</summary>
+ <p>Use these totals when individual spaces are unknown. A detailed space of the same type takes priority on the profile.</p>
+ <div class="smv-area-grid">
                         <div class="smv-area-card">
                             <label class="smv-area-toggle"><input type="checkbox" id="smvAreaLawn"> <span>Lawn available</span></label>
                             <label class="smv-area-cap-label" for="smvAreaLawnCapacity">Guest capacity</label>
@@ -1219,26 +1240,70 @@
                             <input type="number" id="smvAreaOutdoorCapacity" min="0" step="1" placeholder="e.g. 100">
                         </div>
                     </div>
-                    <small class="smv-area-schema-note">Area capacities will be saved after the additive database migration is applied.</small>
-                </section>
+                    </details>
 
-                <details class="smv-match-details"><summary>⚡ SMART MATCHING DETAILS <span>Complete once for faster recommendations</span></summary>
+                <details id="vpFeatures" class="smv-match-details"><summary>AVAILABILITY &amp; MATCHING <span>Rooms, parking, indoor &amp; outdoor availability</span></summary>
 <div class="venue-form-grid">
-<div class="venue-field"><label for="venueRoomCount">NUMBER OF ROOMS</label><input id="venueRoomCount" type="number" min="0" placeholder="0"></div>
+<div class="venue-field" id="venueRoomCountField"><label for="venueRoomCount">NUMBER OF ROOMS</label><input id="venueRoomCount" type="number" min="0" placeholder="0"></div>
 <div class="venue-field"><label for="venueParkingCapacity">PARKING CAPACITY</label><input id="venueParkingCapacity" type="number" min="0" placeholder="Cars"></div>
 
-<div class="venue-field"><label for="venueFacilities">FACILITIES</label><input id="venueFacilities" placeholder="Valet, Pool, Stage, Bridal room"></div>
+<div class="venue-field"><label for="venueFacilities">OTHER FACILITIES · INTERNAL</label><input id="venueFacilities" placeholder="Valet, Pool, Stage, Bridal room"></div>
 </div>
 <div class="venue-check-grid">
 <label><input type="checkbox" id="venueIndoor"> Indoor</label><label><input type="checkbox" id="venueOutdoor"> Outdoor / Lawn</label>
 <label><input type="checkbox" id="venueAlcohol"> Alcohol allowed</label><label><input type="checkbox" id="venueOutsideCatering"> Outside catering allowed</label>
 </div>
-<div class="venue-field venue-field-wide"><label for="venueMatchingNotes">MATCHING NOTES</label><textarea id="venueMatchingNotes" rows="2" placeholder="Any matching information not covered above"></textarea></div>
+<div class="venue-field venue-field-wide"><label for="venueMatchingNotes">MATCHING NOTES · INTERNAL</label><textarea id="venueMatchingNotes" rows="2" placeholder="Any matching information not covered above"></textarea></div>
 </details>
 
-                <details class="smv-optional-features"><summary>OPTIONAL VENUE FEATURES <span>Select only when confirmed · none are mandatory</span></summary><div class="venue-check-grid" id="venueOptionalFeatures"><label><input type="checkbox" value="DJ"> DJ</label><label><input type="checkbox" value="Dance Floor"> Dance Floor</label><label><input type="checkbox" value="Bridal Room"> Bridal Room</label><label><input type="checkbox" value="Stage"> Stage</label><label><input type="checkbox" value="Sound System"> Sound System</label><label><input type="checkbox" value="LED Screen"> LED Screen</label><label><input type="checkbox" value="Pool"> Pool</label><label><input type="checkbox" value="Valet Parking"> Valet Parking</label><label><input type="checkbox" value="Wi-Fi"> Wi-Fi</label><label><input type="checkbox" value="Air Conditioning"> Air Conditioning</label><label><input type="checkbox" value="Lift"> Lift</label><label><input type="checkbox" value="Power Backup"> Power Backup</label><label><input type="checkbox" value="Projector"> Projector</label><label><input type="checkbox" value="Conference Room"> Conference Room</label><label><input type="checkbox" value="Mehendi / Sangeet Space"> Mehendi / Sangeet Space</label></div><small>These selections are added to the existing Facilities list; existing custom facilities are never removed.</small></details>
+                <details class="smv-optional-features"><summary>PUBLIC AMENITIES <span>Select only when confirmed · none are mandatory</span></summary><div class="venue-check-grid" id="venueOptionalFeatures"><label><input type="checkbox" value="DJ"> DJ</label>
+<label><input type="checkbox" value="Dance Floor"> Dance Floor</label>
+<label><input type="checkbox" value="Bridal Room"> Bridal Room</label>
+<label><input type="checkbox" value="Stage"> Stage</label>
+<label><input type="checkbox" value="Sound System"> Sound System</label>
+<label><input type="checkbox" value="LED Screen"> LED Screen</label>
+<label><input type="checkbox" value="Pool"> Pool</label>
+<label><input type="checkbox" value="Valet Parking"> Valet Parking</label>
+<label><input type="checkbox" value="Wi-Fi"> Wi-Fi</label>
+<label><input type="checkbox" value="Air Conditioning"> Air Conditioning</label>
+<label><input type="checkbox" value="Lift"> Lift</label>
+<label><input type="checkbox" value="Power Backup"> Power Backup</label>
+<label><input type="checkbox" value="Projector"> Projector</label>
+<label><input type="checkbox" value="Conference Room"> Conference Room</label>
+<label><input type="checkbox" value="Mehendi / Sangeet Space"> Mehendi / Sangeet Space</label>
+<label><input type="checkbox" value="Wheelchair Access"> Wheelchair Access</label>
+<label><input type="checkbox" value="Accessible Washroom"> Accessible Washroom</label>
+<label><input type="checkbox" value="Ramp"> Ramp</label>
+<label><input type="checkbox" value="Green Room"> Green Room</label>
+<label><input type="checkbox" value="Kids’ Play Area"> Kids’ Play Area</label>
+<label><input type="checkbox" value="Changing Room"> Changing Room</label>
+<label><input type="checkbox" value="First Aid"> First Aid</label>
+<label><input type="checkbox" value="Baby Care Room"> Baby Care Room</label>
+<label><input type="checkbox" value="Private Entrance"> Private Entrance</label>
+<label><input type="checkbox" value="Separate Dining Area"> Separate Dining Area</label>
+<label><input type="checkbox" value="Service Lift"> Service Lift</label>
+<label><input type="checkbox" value="Breakout Rooms"> Breakout Rooms</label>
+<label><input type="checkbox" value="Microphones"> Microphones</label>
+<label><input type="checkbox" value="Video Conferencing"> Video Conferencing</label>
+<label><input type="checkbox" value="Whiteboard"> Whiteboard</label>
+<label><input type="checkbox" value="Business Centre"> Business Centre</label>
+<label><input type="checkbox" value="EV Charging"> EV Charging</label>
+<label><input type="checkbox" value="Bus Parking"> Bus Parking</label>
+<label><input type="checkbox" value="Cloakroom"> Cloakroom</label>
+<label><input type="checkbox" value="Rain Backup"> Rain Backup</label>
+<label><input type="checkbox" value="Outdoor Seating"> Outdoor Seating</label>
+<label><input type="checkbox" value="Rooftop"> Rooftop</label>
+<label><input type="checkbox" value="Mandap"> Mandap</label>
+<label><input type="checkbox" value="Live Counters"> Live Counters</label>
+<label><input type="checkbox" value="Buffet"> Buffet</label>
+<label><input type="checkbox" value="Sit-down Dining"> Sit-down Dining</label>
+<label><input type="checkbox" value="Jain Food"> Jain Food</label>
+<label><input type="checkbox" value="Vegan Menu"> Vegan Menu</label>
+<label><input type="checkbox" value="In-house Kitchen"> In-house Kitchen</label>
+<label><input type="checkbox" value="Soundproof Hall"> Soundproof Hall</label>
+<label><input type="checkbox" value="Dedicated Event Manager"> Dedicated Event Manager</label></div><small>Checked amenities appear on the public profile. Custom matching notes stay in the CRM.</small></details>
 
-                <div class="venue-form-section-title">VENUE MEDIA</div>
+                <div class="venue-form-section-title" id="vpMedia">VENUE MEDIA</div>
 
                 <div class="venue-media-editor">
                     <div id="venueCoverPreview" class="venue-cover-preview is-empty">
@@ -1287,7 +1352,7 @@
                     </div>
                 </div>
 
-                <div class="venue-form-section-title">ADMIN STATUS</div>
+                <div class="venue-form-section-title" id="vpStatus">ADMIN STATUS</div>
 
                 <div class="venue-form-grid">
                     <div class="venue-field">

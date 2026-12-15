@@ -688,7 +688,7 @@
     window.setTimeout(updateActionBadge, 1200);
   }
 
-  addScript("crm-base.js?v=20261214-food-1", function () {
+  addScript("crm-base.js?v=20261215-spaces-v1", function () {
     let checks = 0;
     const waitForCore = window.setInterval(function () {
       checks += 1;

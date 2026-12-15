@@ -5647,7 +5647,13 @@ function renderVenues() {
             const cap = Number(areaFeatures[key]?.capacity);
             return `${label}${Number.isFinite(cap) && cap > 0 ? ` · ${escapeHTML(cap)} guests` : ""}`;
         });
+        const detailed = venue.public_profile_details?.spaces;
+        if (Array.isArray(detailed) && detailed.length) {
+            const types = [...new Set(detailed.map(s=>s?.kind).filter(Boolean))];
+            areas.unshift(...types.map(t=>escapeHTML(String(t))));
+        }
         if (!areas.length && venue.outdoor_available === true) areas.push("Outdoor / lawn");
+        if (!areas.length && venue.indoor_available === true) areas.push("Indoor");
         const areaDisplay = areas.length ? areas.map(label => `<span class="smv-area-pill">${label}</span>`).join(" ") : "—";
 
         return `
@@ -5865,10 +5871,10 @@ function renderVenueEventTypes(values) {
     const host = document.getElementById('venueEventTypes');
     if (!host) return;
     const saved = (Array.isArray(values) ? values : String(values || '').split(',')).map(v => String(v).trim()).filter(Boolean);
-    const options = ['Wedding', 'Engagement', 'Birthday', 'Anniversary', 'Reception', 'Corporate Event', 'Party', 'Other'];
+    const options = ['Wedding','Engagement','Roka','Haldi','Mehendi','Sangeet','Reception','Birthday','Anniversary','Baby Shower','Kitty Party','Private Party','Party','Corporate Event','Conference','Meeting','Other'];
     const key = v => v.toLowerCase().replace(/\s+/g, ' ').trim();
     for (const value of saved) if (!options.some(x => key(x) === key(value))) options.push(value);
-    host.replaceChildren();
+    host.textContent='';
     for (const value of options) {
         const label = document.createElement('label');
         const input = document.createElement('input');
@@ -5958,7 +5964,17 @@ function forceBlankVenueCreateForm() {
     /* Browser autofill/restoration can run after the modal opens. Re-assert
        blank CREATE state for a short window, but stop immediately if the user
        has switched to EDIT mode. */
+    const sequence = (form.smvOpenSequence || 0) + 1;
+    form.smvOpenSequence = sequence;
+    form.oninput = () => { form.dataset.smvCreateMode = "edited"; };
+    if (!form.dataset.smvSpacesBound) {
+        form.dataset.smvSpacesBound = '1';
+        form.addEventListener('click',e=>{
+            if(e.target.closest('[data-add-space]'))form.dataset.smvCreateMode='edited';
+        });
+    }
     const clearCreateFields = () => {
+        if (form.smvOpenSequence !== sequence) return;
         if (venueFormMode !== "create" || form.dataset.smvCreateMode !== "1") return;
 
         form.querySelectorAll("input, textarea, select").forEach(field => {
@@ -5984,7 +6000,9 @@ function forceBlankVenueCreateForm() {
     setTimeout(clearCreateFields, 50);
     setTimeout(clearCreateFields, 200);
     setTimeout(clearCreateFields, 500);
-    setTimeout(applyDefaultLaunchTrialPlan, 560);
+    setTimeout(() => {
+        if (venueFormMode === "create" && form.smvOpenSequence === sequence && !document.getElementById("venueModal").hidden && !document.getElementById("venuePlan").value) applyDefaultLaunchTrialPlan();
+    }, 560);
 }
 
 function openVenueModal(venue = null) {
@@ -6004,6 +6022,9 @@ function openVenueModal(venue = null) {
     /* CREATE is deliberately isolated from EDIT. */
     if (!hasVenueId) {
         forceBlankVenueCreateForm();
+        renderVenueEventTypes([]);
+        window.SMVVenueDescription?.setValue?.("");
+        window.SMVSpaceEditor?.reset(null);
         modal.hidden = false;
         return;
     }
@@ -6078,6 +6099,10 @@ function openVenueModal(venue = null) {
         Array.isArray(venue.facilities) ? venue.facilities.join(", ") : venue.facilities
     );
     setVenueOptionalFeatures(venue.facilities);
+    if (Array.isArray(venue.facilities)) {
+        const offered = new Set(Array.from(document.querySelectorAll("#venueOptionalFeatures input"), f => f.value.toLowerCase()));
+        setVenueField("venueFacilities",venue.facilities.filter(f => !offered.has(String(f).trim().toLowerCase())).join(", "));
+    }
     setVenueField("venueMatchingNotes", venue.matching_notes);
     setVenueChecked("venueIndoor", venue.indoor_available === true);
     setVenueChecked("venueOutdoor", venue.outdoor_available === true);
@@ -6092,6 +6117,7 @@ function openVenueModal(venue = null) {
     setStage8FormAvailability();
 
     form.dataset.smvCreateMode = "0";
+    window.SMVSpaceEditor?.reset(venue);
     modal.hidden = false;
 }
 function setVenueDetailsMode(enabled) {
@@ -7046,7 +7072,14 @@ async function saveVenue(event) {
     const isCreate = venueFormMode !== "edit";
     const id = isCreate ? "" : requestedId;
 
+    if (document.getElementById("venueModal").classList.contains("venue-readonly-mode")) return;
+    if (!window.SMVSpaceEditor) {
+        showToast("Venue fields did not load. Refresh the CRM before saving.", "error");
+        return;
+    }
+    if (!window.SMVSpaceEditor.validate()) return;
     const payload = getVenueFormData();
+    window.SMVSpaceEditor.sync(payload);
     const existingVenue = id
         ? allVenues.find(item => String(item.id) === String(id))
         : null;
