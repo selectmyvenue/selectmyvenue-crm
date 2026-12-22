@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en-IN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Event vendors · Select My Venue CRM</title>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
+<script defer src="employee/common.js"></script><script defer src="vendor-desk.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f6;color:#193933;font:15px/1.5 system-ui,sans-serif}
+[hidden]{display:none!important}header{background:#08372e;color:#fff;padding:20px 5vw}header a{color:#fff}a{color:#116554;text-decoration:none;font-weight:650}
+main{margin:auto;width:min(1160px,92%);padding:32px 0}h1,h2,p{margin:0 0 12px}h1{font-size:34px;letter-spacing:-1px}h2{line-height:1.25}
+small{display:block;color:#526960}article,nav,.line,header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between}
+article{background:white;border:1px solid #deebe5;padding:18px;margin:10px 0;border-radius:14px;overflow-wrap:anywhere}
+article>div:first-child{flex:1 1 220px}article>div{min-width:0;flex:1 1 150px}nav{justify-content:start;margin:15px 0}
+input,button,select,textarea,.pill{border:1px solid #c5d9d1;border-radius:9px;padding:11px 15px;background:white;color:inherit;font:inherit;max-width:100%}
+button,.pill{cursor:pointer;font-weight:640}button:hover,.pill:hover{border-color:#09795c}button.on,.go{background:#075c49;color:white}button:disabled{opacity:.55;cursor:wait}
+#msg,#err{color:#983d25;white-space:pre-wrap}#search{flex:1 0 210px}
+dialog{width:min(700px,96%);max-height:92dvh;border:0;border-radius:18px;padding:0;color:inherit;overflow-wrap:anywhere}dialog::backdrop{background:#001e18aa}
+dialog .line:first-child{position:sticky;top:0;background:#ebf6f2;padding:10px 18px;z-index:2}#detail{padding:22px}
+img{width:104px;height:82px;object-fit:cover;border-radius:9px;margin-right:5px}label{display:block;margin:12px 0}
+label input:not([type=checkbox]),textarea{width:100%;display:block}input[type=checkbox]{width:18px;height:18px;vertical-align:middle;accent-color:#076753}
+form{border-top:1px solid #d8e7e1;margin-top:16px;padding-top:12px}form+p{margin-top:12px}strong{color:#085a43}#err{padding:0 20px 12px}
+</style></head>
+<body data-mode="admin">
+<header><b>SELECT MY VENUE &nbsp; / &nbsp; MASTER CRM</b><a href="workspaces.html">All workspaces ↗</a></header>
+<main><div class="line"><h1>Event vendors</h1><button id="refresh">Refresh</button></div>
+<p id="msg" role="status">Checking administrator access…</p>
+<section id="desk" hidden><nav><button class="on" id="applications">Applications</button><button id="requests">Requests</button>
+<input type="search" id="search" placeholder="Search by name, service or number" aria-label="Search">
+<select id="state" aria-label="Status"></select></nav><section id="rows"></section></section></main>
+<dialog id="modal" aria-label="Vendor application"><div class="line"><b>Application review</b><button id="close">Close ×</button></div><div id="detail"></div><p id="err" role="alert"></p></dialog>
+</body></html>

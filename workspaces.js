@@ -8,6 +8,7 @@
     ['operations','Follow-ups & quality','Work through callbacks and incomplete customer briefs.','M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18M12 7v6l4 2','SMVLiveOperations']
    ]],
    ['Venues & partners',[
+    ['vendor-desk.html','Event vendors','Review listings, verify payments, handle quote requests and callbacks.','M3 9h18L18 3H6L3 9M5 9v12h14V9M9 21v-7h6v7'],
     ['venues','Venue Management','Edit listings, check missing details and manage visibility.','M3 21h18M6 21V4h12v17M10 8h4M10 12h4M10 21v-5h4v5'],
     ['trust','Venue quality','Check duplicate profiles and missing venue information.','M12 3l8 3v5q0 7-8 10-8-3-8-10V6zM8 12l3 3 5-6','SMVVenueTrustCentre'],
     ['partner','Partner responses','Check availability replies and response times.','M3 5h18v12H9l-6 4zM7 9h10M7 13h6','SMVPartnerResponseCentre'],
