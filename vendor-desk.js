@@ -23,8 +23,9 @@
    const name=isRequest?r.name:v.business;
    let state=isRequest?r.handled?'handled':'open':status(v);
    if(el('state').value!=='all'&&el('state').value!==state)return '';
-   if(![name,r.phone,r.id,r.brief,v?.business,v?.category,v?.city,v?.plan].join(' ').toLowerCase().includes(el('search').value.trim().toLowerCase()))return '';
-   const details=isRequest?'<div><strong>'+e(r.kind==='quote'?'Quote · '+(v?.business||r.vendor_id):'Plan callback')+'</strong><br>'+e(r.brief)+'</div>':
+   if(isRequest&&el('kind').value&&r.kind!==el('kind').value)return '';
+   if(![name,r.phone,r.id,r.brief,r.category,r.city,r.occasion,v?.business,v?.category,v?.city,v?.plan].join(' ').toLowerCase().includes(el('search').value.trim().toLowerCase()))return '';
+   const details=isRequest?'<div><strong>'+e(r.kind==='match'?['Find a vendor',r.category,r.city,r.occasion].filter(Boolean).join(' · '):r.kind==='quote'?'Quote · '+(v?.business||r.vendor_id):'Plan callback')+'</strong><br>'+e(r.brief)+'</div>':
     '<div>'+e(v.category)+'<small>'+e(v.city)+'</small></div><div><b>'+e(v.plan)+' · '+amount(v.price)+'</b><small>'+e(v.price?v.term+' · '+v.payment:'No payment required')+'</small></div>';
    return '<article><div><b>'+e(name)+'</b><small>'+date(r.created_at,true)+'</small>'+tel(r.phone)+'</div>'+details+
    '<div>'+e(state)+(isRequest?(v?'<small>Vendor '+tel(v.phone)+'</small>':''):(v.expires_at?'<small>Until '+date(v.expires_at)+'</small>':v.price?'<small>Call for manual payment</small>':''))+'</div>'+
@@ -32,7 +33,17 @@
  };
  function render(){
    el('applications').textContent='Applications · '+rows.filter(v=>v.review==='pending').length+' pending';
-   el('requests').textContent='Calls & quotes · '+requests.filter(r=>!r.handled).length+' open';
+   el('requests').textContent='Vendor requests · '+requests.filter(r=>!r.handled).length+' open';
+   el('kind').hidden=!inbox;
+   el('demand').hidden=!inbox;
+   if(inbox){
+     const demand=new Map();
+     for(const r of requests.filter(r=>r.kind==='match'&&!r.handled)){
+       const s=r.city+' / '+r.category;
+       demand.set(s,1+(demand.get(s)||0));
+     }
+     el('demand').textContent=demand.size?'Open needs · '+[...demand].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([s,n])=>s+' ('+n+')').join(' · '):'';
+   }
    el('rows').innerHTML=(inbox?requests:rows).map(r=>row(r,inbox)).join('')||'<article>No matching records.</article>';
  }
  function tab(next){
@@ -92,7 +103,7 @@
      if(btn.dataset.done){await api('handled',{id:btn.dataset.done});await refresh()}
    }catch(err){el('msg').textContent=err.message}finally{btn.disabled=false}
  };
- el('search').oninput=el('state').onchange=render;
+ el('search').oninput=el('state').onchange=el('kind').onchange=render;
  el('close').onclick=()=>el('modal').close();
  el('refresh').onclick=refresh;el('applications').onclick=()=>tab(false);el('requests').onclick=()=>tab(true);
  client.auth.onAuthStateChange((event,s)=>{if(event==='SIGNED_OUT'||(uid&&s&&s.user.id!==uid))exit()});

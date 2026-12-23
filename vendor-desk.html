@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <title>Event vendors · Select My Venue CRM</title>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
-<script defer src="employee/common.js"></script><script defer src="vendor-desk.js"></script>
+<script defer src="employee/common.js"></script><script defer src="vendor-desk.js?v=20261223"></script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f7f6;color:#193933;font:15px/1.5 system-ui,sans-serif}
 [hidden]{display:none!important}header{background:#08372e;color:#fff;padding:20px 5vw}header a{color:#fff}a{color:#116554;text-decoration:none;font-weight:650}
@@ -27,6 +27,7 @@ form{border-top:1px solid #d8e7e1;margin-top:16px;padding-top:12px}form+p{margin
 <p id="msg" role="status">Checking administrator access…</p>
 <section id="desk" hidden><nav><button class="on" id="applications">Applications</button><button id="requests">Requests</button>
 <input type="search" id="search" placeholder="Search by name, service or number" aria-label="Search">
-<select id="state" aria-label="Status"></select></nav><section id="rows"></section></section></main>
+<select id="kind" hidden aria-label="Enquiry type"><option value="">All requests</option><option value="match">Find a vendor</option><option value="quote">Profile quotes</option><option value="callback">Plan callbacks</option></select>
+<select id="state" aria-label="Status"></select></nav><div id="demand" hidden></div><section id="rows"></section></section></main>
 <dialog id="modal" aria-label="Vendor application"><div class="line"><b>Application review</b><button id="close">Close ×</button></div><div id="detail"></div><p id="err" role="alert"></p></dialog>
 </body></html>
