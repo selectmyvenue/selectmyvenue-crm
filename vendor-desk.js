@@ -72,9 +72,9 @@
  }
  function review({card:v,photos,receipts}){
    const p=v.profile,renew=v.review==='approved'||(v.review==='paused'&&Date.parse(v.expires_at)<=Date.now());
-   const collect=v.price&&(v.payment!=='verified'||renew);
-   const approve=v.review!=='declined'&&(!renew||v.price);
-   const reject=v.review==='approved'?'pause':v.review==='pending'?'decline':'';
+   const collect=!!v.next_plan||v.price&&(v.payment!=='verified'||renew);
+   const approve=v.review!=='declined'&&(!renew||v.price||v.next_plan);
+   const reject=v.next_plan?'':v.review==='approved'?'pause':v.review==='pending'?'decline':'';
    const detail=el('detail'),order=v.next_plan,collectPrice=order?order.price:v.price;
    const clearance=v.account_id&&v.review==='pending'&&v.price&&!v.cleared_by;
    detail.innerHTML='<small>'+e(v.category)+' · '+e(p.area)+', '+e(v.city)+'</small><h2>'+e(v.business)+'</h2>'+
