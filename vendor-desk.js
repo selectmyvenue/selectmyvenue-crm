@@ -17,28 +17,36 @@
    if(!r.ok)throw Error(x.error||'Please retry.');
    return x;
  }
+ el('upi').onsubmit=async event=>{
+   event.preventDefault();
+   const f=event.target,btn=f.querySelector('button'),b=Object.fromEntries(new FormData(f));
+   if(!confirm(b.upi?'Set '+b.upi+' for '+b.payee+' on vendor checkouts?':'Disable UPI instructions?'))return;
+   btn.disabled=true;
+   try{await api('upiSettings',{...b,verified:true});await refresh();el('payResult').textContent=' Saved';}
+   catch(err){el('payResult').textContent=err.message}finally{btn.disabled=false}
+ };
  const listing=id=>rows.find(v=>v.id===id);
  const row=(r,isRequest)=>{
    const v=isRequest?listing(r.vendor_id):r;
    const name=isRequest?r.name:v.business;
-   let state=isRequest?r.handled?'handled':'open':status(v);
+   let state=isRequest?r.handled?'handled':r.auto?'routed':'open':v.next_plan?'payment':status(v);
    if(el('state').value!=='all'&&el('state').value!==state)return '';
    if(isRequest&&el('kind').value&&r.kind!==el('kind').value)return '';
    if(![name,r.phone,r.id,r.brief,r.category,r.city,r.occasion,v?.business,v?.category,v?.city,v?.plan].join(' ').toLowerCase().includes(el('search').value.trim().toLowerCase()))return '';
-   const details=isRequest?'<div><strong>'+e(r.kind==='match'?['Find a vendor',r.category,r.city,r.occasion].filter(Boolean).join(' · '):r.kind==='quote'?'Quote · '+(v?.business||r.vendor_id):'Plan callback')+'</strong><br>'+e(r.brief)+'</div>':
+   const details=isRequest?'<div><strong>'+e(r.kind==='match'?['Find a vendor',r.category,r.city,r.occasion].filter(Boolean).join(' · '):r.kind==='quote'?'Quote · '+(v?.business||r.vendor_id):'Plan callback')+'</strong><br>'+e(r.brief)+'<small>'+e([r.locality,r.event_day,r.slot,r.guests?r.guests+' guests':'',r.budget?amount(r.budget):''].filter(Boolean).join(' · '))+'</small><small>'+e(r.share_with==='withdrawn'?'Withdrawn • do not contact':r.share_with==='team'?'SMV only • do not forward':(r.waiting?'No reply in 24h • follow up. ':'')+((r.assigned||[]).map(a=>(listing(a.vendor_id)?.business||'Vendor')+' / '+a.stage).join(', ')||'No match • help customer'))+'</small></div>':
     '<div>'+e(v.category)+'<small>'+e(v.city)+'</small></div><div><b>'+e(v.plan)+' · '+amount(v.price)+'</b><small>'+e(v.price?v.term+' · '+v.payment:'No payment required')+'</small></div>';
    return '<article><div><b>'+e(name)+'</b><small>'+date(r.created_at,true)+'</small>'+tel(r.phone)+'</div>'+details+
-   '<div>'+e(state)+(isRequest?(v?'<small>Vendor '+tel(v.phone)+'</small>':''):(v.expires_at?'<small>Until '+date(v.expires_at)+'</small>':v.price?'<small>Call for manual payment</small>':''))+'</div>'+
+   '<div>'+e(state)+(isRequest?(v?'<small>Vendor '+tel(v.phone)+'</small>':''):(v.next_plan?'<small>'+e(v.next_plan.plan)+' · '+amount(v.next_plan.price)+' · '+e(v.next_plan.reported||'awaiting UTR')+'</small>':v.review==='pending'&&v.price?'<small>'+e(v.reported_ref?'Check UTR '+v.reported_ref:v.cleared_by?'Awaiting payment':'Verify business first')+'</small>':v.expires_at?'<small>Until '+date(v.expires_at)+'</small>':v.price?'<small>Call for manual payment</small>':''))+'</div>'+
    (isRequest?r.handled?'':'<button data-done="'+r.id+'">Mark handled</button>':'<button data-review="'+v.id+'">Open →</button>')+'</article>';
  };
  function render(){
-   el('applications').textContent='Applications · '+rows.filter(v=>v.review==='pending').length+' pending';
-   el('requests').textContent='Vendor requests · '+requests.filter(r=>!r.handled).length+' open';
+   el('applications').textContent='Applications · '+rows.filter(v=>v.review==='pending'||v.next_plan).length+' pending';
+   el('requests').textContent='Vendor requests · '+requests.filter(r=>!r.handled&&!r.auto).length+' open';
    el('kind').hidden=!inbox;
    el('demand').hidden=!inbox;
    if(inbox){
      const demand=new Map();
-     for(const r of requests.filter(r=>r.kind==='match'&&!r.handled)){
+     for(const r of requests.filter(r=>r.kind==='match'&&!r.handled&&!r.auto)){
        const s=r.city+' / '+r.category;
        demand.set(s,1+(demand.get(s)||0));
      }
@@ -48,13 +56,15 @@
  }
  function tab(next){
    inbox=next;el('applications').classList.toggle('on',!inbox);el('requests').classList.toggle('on',inbox);
-   el('state').innerHTML=(inbox?['open','all','handled']:['all','pending','approved','expired','paused','declined']).map(x=>'<option value="'+x+'">'+x[0].toUpperCase()+x.slice(1)+'</option>').join('');
+   el('state').innerHTML=(inbox?['open','all','routed','handled']:['all','payment','pending','approved','expired','paused','declined']).map(x=>'<option value="'+x+'">'+x[0].toUpperCase()+x.slice(1)+'</option>').join('');
    el('search').value='';render();
  }
  async function refresh(){
    el('refresh').disabled=true;
    try{
      const x=await api('queue');rows=x.rows;requests=x.requests;
+     const cfg=x.settings||{};el('payStatus').textContent=cfg.upi?cfg.payee+' · '+cfg.upi:'Off · call for payment';
+     el('upi').elements.upi.value=cfg.upi||'';el('upi').elements.payee.value=cfg.payee||'';el('upi').elements.verified.checked=false;
      el('desk').hidden=false;render();
      el('msg').textContent='';
    }catch(err){el('msg').textContent=err.message;el('desk').hidden=true}
@@ -65,7 +75,8 @@
    const collect=v.price&&(v.payment!=='verified'||renew);
    const approve=v.review!=='declined'&&(!renew||v.price);
    const reject=v.review==='approved'?'pause':v.review==='pending'?'decline':'';
-   const detail=el('detail');
+   const detail=el('detail'),order=v.next_plan,collectPrice=order?order.price:v.price;
+   const clearance=v.account_id&&v.review==='pending'&&v.price&&!v.cleared_by;
    detail.innerHTML='<small>'+e(v.category)+' · '+e(p.area)+', '+e(v.city)+'</small><h2>'+e(v.business)+'</h2>'+
    '<p>'+e(v.owner_name)+' &nbsp; '+tel(v.phone)+'<small>'+e(v.id)+'</small></p><p>'+e(p.about)+'</p><p>'+e(p.events.join(' · '))+'</p>'+
    photos.map((s,i)=>'<a target="_blank" rel="noopener" href="'+e(s)+'"><img alt="Photo '+(i+1)+'" src="'+e(s)+'"></a>').join('')+
@@ -75,16 +86,18 @@
    (v.review_note?'<p>'+e(v.review_note)+'</p>':'')+(v.expires_at?'<p>Plan ends '+date(v.expires_at,true)+'</p>':'')+
    (status(v)==='approved'?'<p><a href="https://selectmyvenue.com/vendor.html?id='+v.id+'" target="_blank" rel="noopener">Public profile ↗</a></p>':'')+
    receipts.map(r=>'<p>Verified '+amount(r.price)+' · '+e(r.reference)+' · '+date(r.confirmed_at)+'</p>').join('')+
+   (clearance?'<form id="clear"><b>Step 1 · Check the business before payment</b><label><input required type="checkbox" name="checked"> I verified the business, contact, packages and rights to these photos.</label><button class="go">Unlock payment instructions</button></form>':'')+
+   (order?'<h3>Plan request · '+e(order.plan)+' · '+e(order.term)+' · '+amount(order.price)+'</h3><p>Bank reference submitted · '+e(order.reported||'none yet')+'</p><form id="cancel"><label>Cancel request only after checking for incoming funds<input name="note" required minlength="3" placeholder="Internal reason"></label><button>Cancel plan request</button></form>':'')+
    (approve?'<form id="approve"><b>'+(renew?'Renew plan':'Review for publication')+'</b>'+
     '<label><input required type="checkbox" name="checked"> I verified the business, contact, packages and image permissions.</label>'+
-    (collect?'<p>Call the vendor to arrange payment. Confirm the credit independently.'+(!renew&&v.reported_ref?' Vendor supplied <b>'+e(v.reported_ref)+'</b>.':'')+'</p>'+
-    '<label>Bank reference<input required name="reference" minlength="6" maxlength="64" autocomplete="off"></label><label>Amount received (₹)<input name="amount" type="number" required min="'+v.price+'" max="'+v.price+'"></label>'+
+    (collect?'<p>Match the credit with the SMV bank statement. A submitted reference is not proof of payment.'+(!renew&&v.reported_ref?' Vendor supplied <b>'+e(v.reported_ref)+'</b>.':'')+'</p>'+
+    '<label>Bank reference<input required name="reference" minlength="6" maxlength="64" autocomplete="off"></label><label>Amount received (₹)<input name="amount" type="number" required min="'+collectPrice+'" max="'+collectPrice+'"></label>'+
     '<label><input required type="checkbox" name="received"> I confirmed the full payment in the SMV account.</label>':'')+
-    '<button class="go">'+(renew?'Record payment & renew':v.review==='paused'?'Restore profile':'Approve & publish')+'</button></form>':'')+
+    '<button class="go">'+(order?'Verify bank credit & activate':renew?'Record payment & renew':v.review==='paused'?'Restore profile':'Approve & publish')+'</button></form>':'')+
    (reject?'<form id="hold"><label>Internal reason<textarea name="note" required minlength="3" maxlength="400"></textarea></label><button>'+(reject==='pause'?'Unpublish & pause':'Decline application')+'</button></form>':'');
    detail.querySelectorAll('form').forEach(f=>f.onsubmit=async ev=>{
      ev.preventDefault();
-     const decision=f.id==='hold'?reject:renew?'renew':'approve';
+     const decision=f.id==='hold'?reject:f.id!=='approve'?f.id:order?'activate':renew?'renew':'approve';
      if(!confirm('Confirm '+decision+' for '+v.business+'?'))return;
      const b=Object.fromEntries(new FormData(f));
      const buttons=detail.querySelectorAll('button');

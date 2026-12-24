@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <title>Event vendors · Select My Venue CRM</title>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
-<script defer src="employee/common.js"></script><script defer src="vendor-desk.js?v=20261223"></script>
+<script defer src="employee/common.js"></script><script defer src="vendor-desk.js?v=20261224b"></script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f7f6;color:#193933;font:15px/1.5 system-ui,sans-serif}
 [hidden]{display:none!important}header{background:#08372e;color:#fff;padding:20px 5vw}header a{color:#fff}a{color:#116554;text-decoration:none;font-weight:650}
@@ -25,7 +25,12 @@ form{border-top:1px solid #d8e7e1;margin-top:16px;padding-top:12px}form+p{margin
 <header><b>SELECT MY VENUE &nbsp; / &nbsp; MASTER CRM</b><a href="workspaces.html">All workspaces ↗</a></header>
 <main><div class="line"><h1>Event vendors</h1><button id="refresh">Refresh</button></div>
 <p id="msg" role="status">Checking administrator access…</p>
-<section id="desk" hidden><nav><button class="on" id="applications">Applications</button><button id="requests">Requests</button>
+<section id="desk" hidden>
+<details style="padding:16px;background:white;border-radius:14px;margin-bottom:14px"><summary style="cursor:pointer"><strong>Business UPI · </strong><span id="payStatus">Call for payment</span></summary>
+<form id="upi"><p>Only use the verified business account. Vendors see these details after you clear their business. Leave both fields empty to disable UPI.</p>
+<label>Business UPI ID<input maxlength="100" name="upi" autocomplete="off"></label><label>Payee name in UPI app<input name="payee" maxlength="80" autocomplete="off"></label>
+<label><input type="checkbox" name="verified" required> I checked these details against our own bank or intend to disable UPI.</label>
+<button class="go">Confirm payment settings</button><span id="payResult" role="status"></span></form></details><nav><button class="on" id="applications">Applications</button><button id="requests">Requests</button>
 <input type="search" id="search" placeholder="Search by name, service or number" aria-label="Search">
 <select id="kind" hidden aria-label="Enquiry type"><option value="">All requests</option><option value="match">Find a vendor</option><option value="quote">Profile quotes</option><option value="callback">Plan callbacks</option></select>
 <select id="state" aria-label="Status"></select></nav><div id="demand" hidden></div><section id="rows"></section></section></main>
