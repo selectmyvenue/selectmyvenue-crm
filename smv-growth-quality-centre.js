@@ -7,6 +7,9 @@
   const norm = v => String(v || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   const nfmt = v => new Intl.NumberFormat("en-IN").format(Number(v) || 0);
   let mounted = false, loading = false, cache = null;
+  let recoveryItems = [], recoveryFilter = "all", recoveryPage = 0;
+  const closedStatuses = new Set(["booked","converted","lost","closed","cancelled","canceled","not interested","rejected"]);
+  const recoveryStatuses = new Set(["interested","detail shared","new","not pick","follow up","contacted","site visit","negotiation","qualified"]);
 
   function setNavActive() {
     document.querySelectorAll(".crm-top-nav .crm-nav-item").forEach(x => {
@@ -56,7 +59,7 @@
     section.hidden = false;
     setNavActive();
     section.scrollIntoView({behavior:"smooth", block:"start"});
-    load(false);
+    load(true);
   }
   function mount() {
     if (mounted) return;
@@ -82,6 +85,7 @@
         '<div id="smvGqStatus" class="smv-gq-status" role="status">Ready to analyse authorised CRM data.</div>' +
         '<div id="smvGqKpis" class="smv-gq-kpis"></div>' +
         '<div class="smv-gq-grid">' +
+          '<article class="smv-gq-panel smv-gq-wide smv-gq-recovery"><div class="smv-gq-panel-head"><div><h2>Revenue Recovery · work queue</h2><p>Prioritise existing, relevant customer enquiries. Review the record and confirm consent, requirements and next steps before contacting anyone.</p></div></div><div id="smvGqRecoveryTotals"></div><div class="smv-gq-recovery-tools"><label for="smvGqRecoveryFilter">Show enquiries</label><select id="smvGqRecoveryFilter"><option value="all">All actionable</option><option value="urgent">Events within 14 days</option><option value="hot">High intent</option><option value="new">New enquiries</option><option value="due">Follow-up due</option><option value="unknown">Date needs confirmation</option></select></div><div id="smvGqRecovery"></div></article>' +
           '<article class="smv-gq-panel smv-gq-wide"><div class="smv-gq-panel-head"><div><h2>Locality demand vs. venue supply</h2><p>Areas with enquiry demand but limited approved and verified venue inventory.</p></div><span>DEMAND INTELLIGENCE</span></div><div id="smvGqDemand"></div></article>' +
           '<article class="smv-gq-panel"><div class="smv-gq-panel-head"><div><h2>Lead quality review</h2><p>Missing details that can reduce matching accuracy or delay a callback.</p></div><span>LEAD COMPLETENESS</span></div><div id="smvGqLeads"></div></article>' +
           '<article class="smv-gq-panel"><div class="smv-gq-panel-head"><div><h2>Venue trust &amp; listing quality</h2><p>Profile gaps to verify before promoting a venue as a strong match.</p></div><span>INVENTORY QUALITY</span></div><div id="smvGqVenues"></div></article>' +
@@ -89,7 +93,12 @@
           '<article class="smv-gq-panel"><div class="smv-gq-panel-head"><div><h2>Customer journey snapshot</h2><p>Current enquiry status distribution from the existing CRM.</p></div><span>CUSTOMER JOURNEY</span></div><div id="smvGqJourney"></div></article>' +
         '</div><p class="smv-gq-foot">Read-only analysis. No enquiry, venue, partner, employee, billing or permission records are created, updated or deleted. Counts depend on the signed-in account’s existing access policies.</p>';
       document.body.appendChild(section);
+      section.addEventListener("change", e => {
+        if(e.target.id==="smvGqRecoveryFilter"){recoveryFilter=e.target.value;recoveryPage=0;renderRecoveryPage();}
+      });
       section.addEventListener("click", e => {
+        const pager=e.target.closest("[data-recovery-page]");
+        if(pager){recoveryPage+=Number(pager.dataset.recoveryPage);renderRecoveryPage();return;}
         const lead = e.target.closest("[data-gq-lead]");
         if (lead) {
           const id = lead.dataset.gqLead;
@@ -144,9 +153,57 @@
     if (!String(l.mobile || "").trim()) missing.push("mobile");
     return missing;
   }
+  // Review priorities are deterministic, not booking predictions or outbound automation.
+  function buildRecoveryQueue(leads, now=Date.now()) {
+    const dayParts = new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(now));
+    const dateParts=Object.fromEntries(dayParts.filter(p=>["year","month","day"].includes(p.type)).map(p=>[p.type,p.value]));
+    const today=Date.UTC(+dateParts.year,+dateParts.month-1,+dateParts.day);
+    const recent=now-30*86400000;
+    const hot=new Set(["interested","qualified","site visit","negotiation"]);
+    const rows=[];
+    for(const lead of leads){
+      const status=norm(lead.status);
+      if(!lead.id||closedStatuses.has(status)||!recoveryStatuses.has(status))continue;
+      const date=String(lead.event_date||"");
+      const validDate=/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(Date.parse(date+"T00:00:00Z"));
+      const days=validDate?Math.round((Date.parse(date+"T00:00:00Z")-today)/86400000):null;
+      const created=Date.parse(lead.created_at||"");
+      if(days!==null&&days<0)continue;
+      if(days===null&&(!Number.isFinite(created)||created<recent||created>now))continue;
+      const due=Date.parse(lead.follow_up_at||"");
+      const dueNow=Number.isFinite(due)&&due<=now;
+      const urgent=days!==null&&days<=14;
+      const highIntent=hot.has(status);
+      const fresh=status==="new";
+      const tier=dueNow?0:urgent?1:highIntent?2:fresh?3:status==="follow up"?4:5;
+      const reason=dueNow?"Recorded follow-up due":urgent?"Event within 14 days":highIntent?"Recorded high-intent stage":fresh?"New enquiry":status==="follow up"?"Follow-up stage":"Existing open enquiry";
+      const action=days===null?"Confirm event date and interest":status==="not pick"?"Check last attempt and preferred callback":highIntent?"Confirm current requirement and venue progress":fresh?"Review brief and arrange first response":"Review last response and next step";
+      rows.push({lead,status,days,dueNow,urgent,highIntent,fresh,tier,reason,action,created:Number.isFinite(created)?created:0});
+    }
+    return rows.sort((a,b)=>a.tier-b.tier||(a.days??99999)-(b.days??99999)||b.created-a.created||String(a.lead.id).localeCompare(String(b.lead.id)));
+  }
+  function renderRecoveryPage(){
+    const panel=$("#smvGqRecovery");
+    if(!panel)return;
+    const flags={all:()=>true,urgent:x=>x.urgent,hot:x=>x.highIntent,new:x=>x.fresh,due:x=>x.dueNow,unknown:x=>x.days===null};
+    const found=recoveryItems.filter(flags[recoveryFilter]||flags.all);
+    const size=20,pages=Math.max(1,Math.ceil(found.length/size));
+    recoveryPage=Math.max(0,Math.min(recoveryPage,pages-1));
+    const visible=found.slice(recoveryPage*size,(recoveryPage+1)*size);
+    panel.innerHTML=visible.length?
+       '<div class="smv-gq-table-wrap"><table class="smv-gq-recovery-table"><thead><tr><th scope="col">Priority / reason</th><th scope="col">Enquiry</th><th scope="col">Event</th><th scope="col">Suggested next action</th><th scope="col">Open</th></tr></thead><tbody>'+visible.map(x=>'<tr><td><span class="smv-gq-recovery-tag '+(x.tier<2?'urgent':x.highIntent?'hot':'')+'">'+esc(x.reason)+'</span></td><td><strong>'+esc(x.lead.location||"Area not recorded")+'</strong><br>'+esc(x.lead.occasion||"Event type not recorded")+' · '+esc(x.status)+'</td><td>'+esc(x.days===null?"Date not recorded":x.days===0?"Today":x.lead.event_date+' · '+x.days+' days')+'</td><td>'+esc(x.action)+'</td><td><button type="button" class="smv-gq-secondary" data-gq-lead="'+esc(x.lead.id)+'">Review enquiry</button></td></tr>').join("")+'</tbody></table></div><div class="smv-gq-recovery-pager"><span>Showing '+nfmt(recoveryPage*size+1)+'–'+nfmt(recoveryPage*size+visible.length)+' of '+nfmt(found.length)+'</span><button type="button" data-recovery-page="-1" '+(recoveryPage===0?"disabled":"")+'>Previous</button><button type="button" data-recovery-page="1" '+(recoveryPage===pages-1?"disabled":"")+'>Next</button></div>':
+       '<div class="smv-gq-empty">No enquiries match this filter in the loaded records.</div>';
+  }
+  function renderRecovery(leads){
+    recoveryItems=buildRecoveryQueue(leads);
+    const totals=[["Actionable records",recoveryItems.length],["Within 14 days",recoveryItems.filter(x=>x.urgent).length],["High intent stage",recoveryItems.filter(x=>x.highIntent).length],["Follow-up due",recoveryItems.filter(x=>x.dueNow).length]];
+    $("#smvGqRecoveryTotals").innerHTML='<div class="smv-gq-recovery-kpis">'+totals.map(([label,n])=>'<div><span>'+esc(label)+'</span><strong>'+nfmt(n)+'</strong></div>').join("")+'</div><p class="smv-gq-recovery-caption">Based on loaded CRM records, upcoming dates and recent (last 30 days) enquiries with unknown dates. Closed, not-interested and past-event enquiries are excluded. Stage and timestamps may be incomplete; these are review opportunities, not confirmed bookings.</p>';
+    renderRecoveryPage();
+  }
   function render(d) {
+    renderRecovery(d.leads);
     const verified = d.venues.filter(isVerified);
-    const activeLeads = d.leads.filter(l => !["booked","converted","lost","closed","cancelled","not-interested"].includes(norm(l.status)));
+    const activeLeads = d.leads.filter(l => !closedStatuses.has(norm(l.status)));
     const incomplete = activeLeads.map(l => ({lead:l, missing:missingLeadFields(l)})).filter(x => x.missing.length);
     const qualityGaps = d.venues.map(v => {
       const missing = [];
@@ -229,5 +286,5 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
-  window.SMVGrowthQualityCentre = {open, refresh: () => load(true), showBusinessOS: showHub};
+  window.SMVGrowthQualityCentre = {buildRecoveryQueue, open, refresh: () => load(true), showBusinessOS: showHub};
 })();

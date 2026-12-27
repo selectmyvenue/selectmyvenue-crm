@@ -48,3 +48,14 @@
 .smv-gq-foot{margin:16px 0 0;color:#899a93;font-size:9px;line-height:1.5}
 @media(max-width:1100px){.smv-gq-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){#smvGrowthQualityCentre{width:calc(100% - 16px);margin:8px auto;padding:13px;border-radius:14px}.smv-gq-head{flex-direction:column}.smv-gq-actions{width:100%}.smv-gq-actions button{flex:1}.smv-gq-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.smv-gq-kpis article{padding:11px}.smv-gq-kpis strong{font-size:21px}.smv-gq-grid{grid-template-columns:1fr}.smv-gq-wide{grid-column:auto}.smv-gq-panel{padding:12px}.smv-gq-panel-head>span{display:none}.smv-gq-list article{align-items:flex-start}.smv-gq-list button{white-space:nowrap}}
+
+/* Revenue Recovery: actionable CRM queue, contained within existing panel. */
+.smv-gq-recovery .smv-gq-panel-head h2{font-size:20px}.smv-gq-recovery .smv-gq-panel-head p{font-size:13px;line-height:1.5;color:#526d63}
+.smv-gq-recovery-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+.smv-gq-recovery-kpis>div{padding:16px;background:#eff7f2;border:1px solid #d6e8dc;border-radius:12px;display:grid;gap:6px}.smv-gq-recovery-kpis span{color:#375a4d;font-size:12px;font-weight:650}.smv-gq-recovery-kpis strong{color:#165946;font-size:27px;line-height:1.1}
+.smv-gq-recovery-caption{color:#546b61;font-size:12px;line-height:1.5;margin:8px 0 15px}
+.smv-gq-recovery-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;font-size:13px;font-weight:600}.smv-gq-recovery-tools select{font:inherit;border:1px solid #d4e4db;border-radius:8px;padding:10px;color:#17483e;background:#fff;max-width:100%}
+.smv-gq-recovery-table td,.smv-gq-recovery-table th{white-space:normal;font-size:12px;line-height:1.4;vertical-align:middle}.smv-gq-recovery-table td{padding:12px 8px}.smv-gq-recovery-table{min-width:660px}.smv-gq-recovery-table td:nth-child(2){min-width:150px}
+.smv-gq-recovery-tag{display:inline-block;padding:5px 8px;background:#eaf3ee;color:#28594a;border-radius:8px;font-size:11px;font-weight:650}.smv-gq-recovery-tag.urgent{background:#fff0d7;color:#794816}.smv-gq-recovery-tag.hot{background:#dcefea;color:#145e4a}
+.smv-gq-recovery-pager{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:#546b61}.smv-gq-recovery-pager span{margin-right:auto}.smv-gq-recovery-pager button{padding:9px 12px;background:white;color:#235d4b;border:1px solid #d4e4db;border-radius:8px;cursor:pointer}.smv-gq-recovery-pager button:disabled{opacity:.5;cursor:default}
+@media(max-width:650px){.smv-gq-recovery-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.smv-gq-recovery-kpis>div{padding:12px}.smv-gq-recovery-kpis strong{font-size:23px}.smv-gq-recovery .smv-gq-panel-head h2{font-size:18px}}
