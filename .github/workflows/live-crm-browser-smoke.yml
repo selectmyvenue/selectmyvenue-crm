@@ -6,6 +6,11 @@ on:
     - cron: '30 3 * * 1'
   pull_request:
     paths:
+      - 'employee/**'
+      - 'crm-employee-integration.js'
+      - 'smv-review.js'
+      - 'tests/workspace-browser.mjs'
+      - 'supabase/migrations/**'
       - 'tests/browser-smoke.mjs'
       - 'tests/employee-ui.cjs'
       - 'tests/master-workspace.cjs'
@@ -69,3 +74,4 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Test live CRM login pages on mobile and desktop
         run: node tests/browser-smoke.mjs
+
