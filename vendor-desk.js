@@ -29,7 +29,7 @@
  const row=(r,isRequest)=>{
    const v=isRequest?listing(r.vendor_id):r;
    const name=isRequest?r.name:v.business;
-   let state=isRequest?r.handled?'handled':r.auto?'routed':'open':v.next_plan?'payment':status(v);
+   let state=isRequest?r.handled?'handled':r.auto?'routed':'open':v.portfolio_state==='pending'?'portfolio':v.next_plan?'payment':status(v);
    if(el('state').value!=='all'&&el('state').value!==state)return '';
    if(isRequest&&el('kind').value&&r.kind!==el('kind').value)return '';
    if(![name,r.phone,r.id,r.brief,r.category,r.city,r.occasion,v?.business,v?.category,v?.city,v?.plan].join(' ').toLowerCase().includes(el('search').value.trim().toLowerCase()))return '';
@@ -40,7 +40,7 @@
    (isRequest?r.handled?'':'<button data-done="'+r.id+'">Mark handled</button>':'<button data-review="'+v.id+'">Open →</button>')+'</article>';
  };
  function render(){
-   el('applications').textContent='Applications · '+rows.filter(v=>v.review==='pending'||v.next_plan).length+' pending';
+   el('applications').textContent='Applications · '+rows.filter(v=>v.review==='pending'||v.next_plan||v.portfolio_state==='pending').length+' pending';
    el('requests').textContent='Vendor requests · '+requests.filter(r=>!r.handled&&!r.auto).length+' open';
    el('kind').hidden=!inbox;
    el('demand').hidden=!inbox;
@@ -56,7 +56,7 @@
  }
  function tab(next){
    inbox=next;el('applications').classList.toggle('on',!inbox);el('requests').classList.toggle('on',inbox);
-   el('state').innerHTML=(inbox?['open','all','routed','handled']:['all','payment','pending','approved','expired','paused','declined']).map(x=>'<option value="'+x+'">'+x[0].toUpperCase()+x.slice(1)+'</option>').join('');
+   el('state').innerHTML=(inbox?['open','all','routed','handled']:['all','portfolio','payment','pending','approved','expired','paused','declined']).map(x=>'<option value="'+x+'">'+x[0].toUpperCase()+x.slice(1)+'</option>').join('');
    el('search').value='';render();
  }
  async function refresh(){
@@ -70,7 +70,7 @@
    }catch(err){el('msg').textContent=err.message;el('desk').hidden=true}
    finally{el('refresh').disabled=false}
  }
- function review({card:v,photos,receipts}){
+ function review({card:v,photos,receipts,portfolio}){
    const p=v.profile,renew=v.review==='approved'||(v.review==='paused'&&Date.parse(v.expires_at)<=Date.now());
    const collect=!!v.next_plan||v.price&&(v.payment!=='verified'||renew);
    const approve=v.review!=='declined'&&(!renew||v.price||v.next_plan);
@@ -95,15 +95,28 @@
     '<label><input required type="checkbox" name="received"> I confirmed the full payment in the SMV account.</label>':'')+
     '<button class="go">'+(order?'Verify bank credit & activate':renew?'Record payment & renew':v.review==='paused'?'Restore profile':'Approve & publish')+'</button></form>':'')+
    (reject?'<form id="hold"><label>Internal reason<textarea name="note" required minlength="3" maxlength="400"></textarea></label><button>'+(reject==='pause'?'Unpublish & pause':'Decline application')+'</button></form>':'');
+   if(portfolio){
+     const d=portfolio,pr=d.profile;
+     detail.insertAdjacentHTML('afterbegin','<section style="border:2px solid #18745f;border-radius:12px;padding:16px;margin-bottom:16px"><h2>Pending portfolio review</h2><p>Current public listing remains unchanged until approval. Compare the proposed details with the current listing below.</p>'+
+       '<h3>'+e(d.business)+'</h3><p>'+e(d.owner_name)+' · '+tel(d.phone)+'</p><p>'+e(d.category)+' · '+e(pr.area)+', '+e(d.city)+'</p><p>'+e(pr.about)+'</p><p>'+e(pr.events.join(' · '))+'</p>'+
+       d.photos.map((url,i)=>'<a target="_blank" rel="noopener" href="'+e(url)+'"><img alt="Proposed photo '+(i+1)+'" src="'+e(url)+'"></a>').join('')+
+       [pr.instagram,pr.video].filter(Boolean).map(url=>'<p><a target="_blank" rel="noopener noreferrer" href="'+e(url)+'">'+e(url)+'</a></p>').join('')+
+       pr.packages.map(k=>'<p><b>'+e(k.name)+' · '+amount(k.price)+' / '+e(k.unit)+'</b><br>'+e(k.info)+'</p>').join('')+
+       (v.review==='approved'?'<form id="portfolio-approve"><label><input type="checkbox" name="checked" required> I verified the business, details, contact and rights to all proposed photos.</label><button class="go">Approve & publish changes</button></form>':'<p>Restore the listing before approval.</p>')+
+       '<form id="portfolio-decline"><label>Reason for returning to vendor<textarea name="note" required minlength="3" maxlength="400"></textarea></label><button>Return changes</button></form></section>');
+   }
+   const pref=v.notification_preferences||{};
+   detail.insertAdjacentHTML('beforeend','<section style="margin-top:16px"><h3>Notification preferences</h3><p>Email: '+(pref.emailEnabled?e(pref.email)+' (unverified)':'Not opted in')+' · WhatsApp: '+(pref.whatsapp?'Opted in, unverified':'Not opted in')+'. External delivery is off; dashboard is active.</p></section>');
    detail.querySelectorAll('form').forEach(f=>f.onsubmit=async ev=>{
      ev.preventDefault();
-     const decision=f.id==='hold'?reject:f.id!=='approve'?f.id:order?'activate':renew?'renew':'approve';
+     const portfolioAction=f.id.startsWith('portfolio-');
+     const decision=portfolioAction?f.id.replace('portfolio-',''):f.id==='hold'?reject:f.id!=='approve'?f.id:order?'activate':renew?'renew':'approve';
      if(!confirm('Confirm '+decision+' for '+v.business+'?'))return;
      const b=Object.fromEntries(new FormData(f));
      const buttons=detail.querySelectorAll('button');
      buttons.forEach(x=>x.disabled=true);
      try{
-       await api('decide',{...b,checked:!!b.checked,received:!!b.received,id:v.id,revision:v.revision,decision});
+       await api(portfolioAction?'portfolio-decision':'decide',{...b,checked:!!b.checked,received:!!b.received,id:v.id,revision:v.revision,decision});
        el('modal').close();await refresh();
      }catch(err){el('err').textContent=err.message;el('err').scrollIntoView();buttons.forEach(x=>x.disabled=false)}
    });
@@ -122,3 +135,4 @@
  client.auth.onAuthStateChange((event,s)=>{if(event==='SIGNED_OUT'||(uid&&s&&s.user.id!==uid))exit()});
  tab(false);refresh();
 })();
+
