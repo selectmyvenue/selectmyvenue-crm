@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 // The browser is fully offline for these scenarios. Only synthetic records are used.
 function simulate(){
  const lead={id:42,customer_name:'Example customer',mobile:'9999999999',source:'Website',created_at:'2026-12-14T02:40:00Z',updated_at:'v1',internal_notes:'Sample call',status:'new',assigned_to:'agent',preferred_area:'Sector 67',location:'Gurgaon',guests:120,occasion:'Wedding',event_date:'2031-08-11',budget_per_person:1000,food_preference:'Veg'};
- const venue={city:'Gurugram',area:'Sector 67',food_veg:true,price_min_per_person:850,capacity_min:100,capacity_max:200,venue_type:'Hotel',event_types:['Wedding'],updated_at:'v1'};
+ const venue={city:'Gurugram',area:'Sector 67',food_veg:true,price_min_per_person:850,capacity_min:100,capacity_max:200,venue_type:'Hotel',event_types:['Wedding'],venue_status:'approved',verification_status:'verified',plan_status:'active',public_profile_details:{dinnerVeg:950,spaces:[{kind:'Indoor Banquet Hall',name:'Main hall',seated:150,floating:180}]},updated_at:'v1'};
  window.saved=[];window.updates=[];
  const data={user:{id:'agent'},session:{user:{id:'agent'}}};
  const client={
@@ -110,6 +110,16 @@ export async function testWorkspaces(browser){
      await page.waitForSelector('[data-match="42"]');
      assert.equal(await page.locator('#leadsBody td').count(),15);
      assert.equal(await page.locator('.assign-count').innerText(),'2');
+     assert.match(await page.locator('#assignmentScope').innerText(),/enquiries assigned to you/);
+     const sameEngine=await page.evaluate(()=>{
+       const lead={event_date:'2031-08-11',occasion:'Wedding',preferred_area:'Sector 67',location:'Gurgaon',guests:150,budget_per_person:1000,food_preference:'Dinner [Veg]',indoor_preferred:true};
+       const venue={venue_name:'Sample Hall',venue_type:'Hotel',area:'Sector 67',city:'Gurgaon',capacity_min:10,capacity_max:300,food_veg:true,indoor_available:true,event_types:['Wedding'],price_min_per_person:500,public_profile_details:{dinnerVeg:1600,spaces:[{kind:'Indoor Banquet Hall',name:'QA Hall',seated:170,floating:200}]}};
+       const blocked=window.SMVMatchingEngine.score(lead,venue);
+       venue.public_profile_details.dinnerVeg=900;
+       const ready=window.SMVMatchingEngine.score(lead,venue);
+       return {blocked:blocked.hardFail,price:ready.packagePrice,space:ready.matchedSpace?.name,cap:ready.effectiveCapacity};
+     });
+     assert.deepEqual(sameEngine,{blocked:true,price:900,space:'QA Hall',cap:200});
      for(const w of (width===1365?[1080,1280,1440,1365]:[320,760,820,390])){
        await page.setViewportSize({width:w,height:844});
        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'overflow at '+w);
@@ -162,6 +172,9 @@ export async function testWorkspaces(browser){
      await page.waitForSelector('.smv-desk[open]');
      assert.equal(await page.locator('.desk-option').count(),2);
      assert.equal(await page.locator('.smv-desk img').count(),0);
+     assert.match(await page.locator('.desk-stats').innerText(),/Best matches/);
+     assert.match(await page.locator('.desk-option').first().innerText(),/data confidence/);
+     assert.match(await page.locator('.desk-explanation').innerText(),/same evidence-based Smart Match engine/);
      await page.fill('.desk-filters input[type=search]','Not in this inventory');
      await page.click('.smv-desk [data-reset]');
      assert.equal(await page.locator('.desk-option').count(),2);
@@ -173,15 +186,27 @@ export async function testWorkspaces(browser){
      assert.equal(await page.locator('.smv-review th[scope=col]').count(),2);
      assert(await page.evaluate(()=>[...document.querySelectorAll('dialog[open]')].every(d=>d.getBoundingClientRect().right<=innerWidth+1&&d.getBoundingClientRect().bottom<=innerHeight+1)));
      assert.equal(await page.evaluate(()=>window.saved.length),0);
-     await page.click('.smv-review .desk-approve');
+     assert.equal(await page.locator('.smv-review .desk-approve-wa').isDisabled(),true);
+     if(width===390){
+       await page.check('[data-wa-consent]');
+       await page.click('.smv-review .desk-approve-wa');
+       await page.waitForSelector('[aria-label="Customer WhatsApp draft"]');
+       const draft=new URL(await page.locator('.desk-wa').getAttribute('href'));
+       assert.equal(draft.hostname,'wa.me');assert.equal(draft.pathname,'/919999999999');
+       assert.match(draft.searchParams.get('text'),/1\. Alpha <img> — https:\/\/selectmyvenue.com\/venue.html\?id=a/);
+       assert.match(draft.searchParams.get('text'),/2\. Beta — https:\/\/selectmyvenue.com\/venue.html\?id=b/);
+       await page.click('[aria-label="Customer WhatsApp draft"] .desk-close'); // Never open or send real WhatsApp.
+     }else await page.click('.smv-review .desk-approve');
      await page.waitForFunction(()=>window.saved.length===1);
      assert.deepEqual(await page.evaluate(()=>window.saved[0].ids),['a','b']);
      await page.evaluate(async()=>{window.access='none';await document.getElementById('refresh').onclick();});
      assert.equal(await page.locator('[data-match]').count(),0);
      assert.equal(await page.locator('.assign-count').count(),0);
+     assert.match(await page.locator('#assignmentScope').innerText(),/Assignment access is off/);
      assert.equal(await page.locator('[data-quick-filter="assigned"]').isVisible(),false);
      assert.deepEqual(errors,[]);
      console.log('PASS workspaces, assignments, comparison and permission revocation at '+width+'px');
    }finally{await page.close();}
  }
 }
+

@@ -298,7 +298,7 @@
    try{
      if(pending.has(row.id))await pending.get(row.id);
      if(!profile||!button.isConnected)return;
-     if(match)await team.open(match,refresh);
+     if(match)await team.open(match,refresh,row);
      else if(comment)openComment(row,comment);
      else if(action==='details')await openLead(row.id);
    }catch(e){toast(e.message||'Could not open the enquiry.');}
@@ -482,3 +482,4 @@
  window.addEventListener('offline',()=>{el('syncState').textContent='Offline';});
  await start();
 })();
+

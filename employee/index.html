@@ -6,14 +6,14 @@
   <meta name="robots" content="noindex,nofollow">
   <title>Employee CRM · Select My Venue</title>
   <link rel="icon" href="../logo.png">
-  <link rel="stylesheet" href="workspace.css?v=20261214-3">
+  <link rel="stylesheet" href="workspace.css?v=20261227-assignment">
   <link rel="stylesheet" href="../smv-desk.css?v=20261214">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
   <script defer src="common.js"></script>
-  <script defer src="../crm-employee-integration.js?v=20261214-food-1"></script>
-  <script defer src="../smv-review.js?v=20261214"></script>
-  <script defer src="assignment.js?v=20261214-3"></script>
-  <script defer src="employee.js?v=20261214-food-1"></script>
+  <script defer src="../crm-employee-integration.js?v=20261227-assignment"></script>
+  <script defer src="../smv-review.js?v=20261227-assignment"></script>
+  <script defer src="assignment.js?v=20261227-assignment"></script>
+  <script defer src="employee.js?v=20261227-assignment"></script>
 </head>
 <body class="employee-page">
 <header>
@@ -35,6 +35,7 @@
       <span id="resultCount" role="status">Loading enquiries…</span>
       <button id="refresh" class="quiet" type="button">↻ Refresh</button>
     </div>
+    <p id="assignmentScope" role="status" class="assignment-access">Checking venue assignment access…</p>
     <div class="stats employee-filter-cards" id="employeeFilterCards"><button type="button" class="stat-card active" data-quick-filter="all"><small>All leads</small><strong id="totalCount">—</strong></button>
       <button type="button" class="stat-card" data-quick-filter="new"><small>New leads</small><strong id="newCount">—</strong></button>
       <button type="button" class="stat-card" data-quick-filter="interested"><small>Interested</small><strong id="interestedCount">—</strong></button>
@@ -154,3 +155,4 @@
   </dialog>
 </body>
 </html>
+

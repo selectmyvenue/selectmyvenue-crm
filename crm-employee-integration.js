@@ -19,6 +19,7 @@ window.startEmployeeIntegration=async function(client){
    tier:smvMatchTier,
    rank:(lead,venues)=>venues.map(v=>({v,m:smartMatch(v,lead)})).sort(smvCompareMatches),
    readiness:(lead,venue)=>smvReadiness(venue,lead),
+   suggest:(lead,venues,assigned=[])=>smvShortlist(lead,venues,new Set(assigned.map(String))),
    requirements:smvLeadSpec,
    completeness:smvCompleteness,
    criticalMissing:smvCriticalMissing
