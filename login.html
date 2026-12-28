@@ -850,7 +850,7 @@
             return "./hr/?v=20261029-hr-login-return-fix-1";
         }
 
-        if (returnParam && /^(enquiries|venues|plans|operations|matching|customer360|partner|trust|quality|bi)$/.test(returnParam)) {
+        if (returnParam && /^(enquiries|vendor-leads|venues|plans|operations|matching|customer360|partner|trust|quality|bi)$/.test(returnParam)) {
             return "./dashboard.html?space=" + returnParam;
         }
         return "./workspaces.html";

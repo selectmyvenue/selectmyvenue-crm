@@ -86,7 +86,7 @@
     ====================================================== -->
 
     <script
-        src="crm.js?v=20261228-wa-guard"
+        src="crm.js?v=20261228-vendor-intake-1"
         defer
     ></script>
 <script defer src="smv-enterprise-assignment-center.js?v=20261110-enterprise-v2"></script>
@@ -96,7 +96,7 @@
 
     <script defer src="venue-media-manager.js?v=20261001-gallery-upload-fix-2"></script>
 
-    <script defer src="crm-employee-integration.js?v=20261228-wa-guard"></script>
+    <script defer src="crm-employee-integration.js?v=20261228-vendor-intake-1"></script>
     <script defer src="smv-business-os.js?v=20261211-premium-4"></script>
     <script defer src="smv-business-intelligence.js?v=20261107-bi-1"></script>
     <script defer src="smv-growth-quality-centre.js?v=20261228-recovery"></script>
@@ -261,12 +261,23 @@
     </style>
     <script defer src="crm-customer-whatsapp.js?v=20261228-wa-guard"></script>
 <link rel="stylesheet" href="smv-desk.css?v=20261214">
-<script defer src="workspaces.js?v=20261222-vendors"></script>
+<script defer src="vendor-alert-controls.js?v=20261228-1"></script>
+<script defer src="workspaces.js?v=20261228-vendor-intake-1"></script>
 <script defer src="smv-review.js?v=20261228-wa-guard"></script>
 <style>
 #smvSpaceLink{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border:1px solid #9ac9c0;color:#07584e;background:#e4f5ef;border-radius:9px}
 #smvSpaceLink:hover{background:#cdeee6}
-#smvLeadQueue{padding:4px 8px;border-radius:7px;border:1px solid #b3d0d5;background:white;color:#1b4759;font-size:12px;max-width:190px}
+[data-vendor-intake][hidden],#leadModal[data-kind="vendor"] :is(.assigned-venues-title-row,#leadVenueAssignments,[data-smv-vendor-offer],#crmAIInsight){display:none!important}
+.smv-vendor-choice{font-size:12px;color:#0d564a;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.smv-vendor-choice a{font-weight:650;color:#11634f}
+.smv-vendor-choice [data-intake-note]:empty{display:none}
+.smv-vendor-choice [data-intake-note]{padding:3px 8px;background:#d8f5eb;border-radius:8px}
+#vendorAlerts{margin:8px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border:1px solid #bfdcd4;border-radius:10px;background:#f0f9f6;font:600 12px/1.4 system-ui;color:#145a48}
+#vendorAlerts[hidden],body:not(:has(#smvIntake option[value="vendors"]:checked)) #vendorAlerts{display:none!important}
+#vendorAlerts button{min-height:32px;color:#095344;background:#fff;border:1px solid #b6d7ce;border-radius:7px;padding:6px 10px;cursor:pointer;font:inherit}
+#vendorAlerts button[data-toggle]{background:#085647;color:#fff}
+#vendorAlerts button:disabled{opacity:.55;cursor:wait}
+#smvIntake,#smvLeadQueue{padding:4px 8px;border-radius:7px;border:1px solid #b3d0d5;background:white;color:#1b4759;font-size:12px;max-width:190px}
 .lead-pagination:has(#smvLeadQueue){display:flex!important;align-items:center;gap:8px;flex-wrap:wrap}
 #venueManagementSection .venue-toolbar:not([hidden]){display:grid!important;grid-template-columns:minmax(210px,1.6fr) repeat(4,minmax(135px,1fr))!important}
 @media(max-width:960px){#venueManagementSection .venue-toolbar:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))!important}#venueSearchInput{grid-column:1/-1}}
@@ -896,7 +907,18 @@
                 <button type="button" data-work-view="unscheduled" aria-pressed="false">No follow-up <span>0</span></button>
                 <button type="button" data-work-view="unassigned" aria-pressed="false">No employee assigned <span>0</span></button>
             </div>
-            <div class="lead-pagination"><select id="smvLeadQueue" aria-label="Focus enquiry queue">
+            <div class="lead-pagination">
+                <div class="smv-vendor-choice">
+                    <select id="smvIntake" aria-label="Lead category">
+                        <option value="all">All categories</option>
+                        <option value="vendors">Vendor Leads</option>
+                        <option value="venues">Venue owners</option>
+                        <option value="customers">Customers</option>
+                    </select>
+                    <a href="dashboard.html?space=vendor-leads" id="smvVendorLink">Vendor Leads</a>
+                    <span data-intake-note role="status"></span>
+                </div>
+                <select id="smvLeadQueue" aria-label="Focus enquiry queue">
                 <option value="all">All follow-ups</option><option value="today">Due today</option>
                 <option value="overdue">Overdue</option><option value="unscheduled">No follow-up</option>
                 <option value="unassigned">No employee assigned</option><option value="brief">Incomplete brief</option>
@@ -904,6 +926,12 @@
                 <span id="leadPageLabel" aria-live="polite"></span>
                 <div><button id="leadPreviousPage" type="button">Previous</button><button id="leadNextPage" type="button">Next</button></div>
             </div>
+            <section id="vendorAlerts" aria-label="Vendor notifications" hidden>
+                <span role="status"></span>
+                <button type="button" data-toggle>Enable alerts</button>
+                <button type="button" data-test>Send test</button>
+                <button type="button" data-refresh>Check status</button>
+            </section>
             <div class="table-wrapper" id="smvMasterEnquiriesScroll">
 
                 <table class="leads-table" id="smvMasterEnquiriesTable">
@@ -1496,7 +1524,11 @@
 
 
             <!-- CUSTOMER SUMMARY -->
-            <section class="smv-vendor-offer" data-smv-vendor-offer aria-label="Offer vendor discovery">
+            <section class="smv-vendor-offer" data-vendor-intake hidden aria-label="Vendor registration">
+  <div><strong>Vendor registration · <span data-vendor-ref></span></strong><p data-vendor-answers style="white-space:pre-line;overflow-wrap:anywhere"></p></div>
+  <div class="smv-vendor-offer-actions"><a href="https://selectmyvenue.com/vendor-plans.html" target="_blank" rel="noopener noreferrer">Compare plans</a><a href="https://selectmyvenue.com/vendor-register.html?plan=free" target="_blank" rel="noopener noreferrer">Free registration</a></div>
+</section>
+<section class="smv-vendor-offer" data-smv-vendor-offer aria-label="Offer vendor discovery">
   <div><strong>Help customers complete their event</strong><p>Offer relevant vendor services alongside the venue search. Share only with interested customers; respect opt-outs.</p></div>
   <div class="smv-vendor-offer-actions">
     <button type="button" data-smv-vendor-offer-copy>Copy vendor offer</button>
