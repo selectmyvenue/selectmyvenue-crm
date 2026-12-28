@@ -1053,7 +1053,7 @@
   installCompactHeaderButtons();
   installAssignmentFullscreenPolish();
 
-  loadScript("crm-core.js?v=20261215-spaces-v1", function () {
+  loadScript("crm-core.js?v=20261228-wa-guard", function () {
     installInternalCommentOnlyBehavior();
     installLeadRenderNormalizer();
     installSaveCustomerCommentPreserver();

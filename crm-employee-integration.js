@@ -860,7 +860,7 @@ if(effectiveBudget>0){criteria++;relevantWeight+=15;if(!pmin)warnings.push("Pric
      const url=smvWhatsAppUrl(v,messageText);
      return '<a class="smv-wa-link" data-wa-index="'+i+'" href="'+escapeHTML(url)+'"><strong>'+escapeHTML(clean(v.venue_name)||'Venue')+'</strong><span>Open WhatsApp ↗</span></a>';
    }).join('');
-   panel.innerHTML='<div class="smv-wa-head"><div><b>Assignments saved ✓</b><span>Tap a venue to open WhatsApp with the lead message ready.</span></div><button type="button" aria-label="Close">×</button></div><div class="smv-wa-list">'+rows+'</div>';
+   panel.innerHTML='<div class="smv-wa-head"><div><b>Assignments saved ✓</b><span>Tap a venue to open its partner WhatsApp draft; verify the recipient before sending.</span></div><button type="button" aria-label="Close">×</button></div><div class="smv-wa-list">'+rows+'</div>';
    panel.hidden=false;
    panel.querySelector('.smv-wa-head button').onclick=()=>panel.hidden=true;
    panel.querySelectorAll('.smv-wa-link').forEach(link=>link.addEventListener('click',()=>{
@@ -874,7 +874,7 @@ if(effectiveBudget>0){criteria++;relevantWeight+=15;if(!pmin)warnings.push("Pric
    if(b){
      b.disabled=false;
      b.removeAttribute('aria-busy');
-     b.textContent='Assign + WhatsApp';
+     b.textContent='Assign + Partner WhatsApp';
      b.style.pointerEvents='';
    }
  }
@@ -912,6 +912,12 @@ if(effectiveBudget>0){criteria++;relevantWeight+=15;if(!pmin)warnings.push("Pric
      return;
    }
 
+   const partnerRecipients=targets.map(v=>(clean(v.venue_name)||'Venue')+' · +'+smvPhone(v)).join('\n');
+   if(!window.confirm('Open manual PARTNER WhatsApp draft(s) for these venue contacts?\n\n'+partnerRecipients+'\n\nThis is separate from the customer auto confirmation. Verify each venue recipient before pressing Send.')){
+     rearmWhatsAppAssignment();
+     return;
+   }
+
    const messageText=document.getElementById('venueAssignmentNote')?.value||message(l);
 
    /* Reserve a tab during the actual user click so popup blocking cannot break
@@ -922,7 +928,7 @@ if(effectiveBudget>0){criteria++;relevantWeight+=15;if(!pmin)warnings.push("Pric
      if(waWindow){
        try{
          waWindow.document.title='Opening WhatsApp…';
-         waWindow.document.body.innerHTML='<div style="font-family:system-ui;padding:24px;color:#17463d">Saving assignment… WhatsApp will open here.</div>';
+         waWindow.document.body.innerHTML='<div style="font-family:system-ui;padding:24px;color:#17463d">Saving assignment… Partner WhatsApp draft will open here.</div>';
        }catch(_){}
      }
    }catch(_){waWindow=null;}
@@ -1010,7 +1016,7 @@ if(effectiveBudget>0){criteria++;relevantWeight+=15;if(!pmin)warnings.push("Pric
      b.id='smvAssignWhatsApp';
      b.type='button';
      b.className='save-btn smv-whatsapp-assign';
-     b.textContent='Assign + WhatsApp';
+     b.textContent='Assign + Partner WhatsApp';
      actions.appendChild(b);
    }
 

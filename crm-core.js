@@ -7826,11 +7826,9 @@ function togglePartnerJourney(assignmentId) {
 }
 
 function getCustomerWhatsAppNumber(mobile) {
-    const digits = String(mobile || "").replace(/\D/g, "");
-    if (digits.length === 10) return "91" + digits;
-    if (digits.length === 11 && digits.startsWith("0")) return "91" + digits.slice(1);
-    if (digits.length === 12 && digits.startsWith("91")) return digits;
-    return "";
+    const raw = String(mobile || "").trim();
+    const digits = raw.replace(/\D/g, "");
+    return /^[+0-9()\s.-]+$/.test(raw) && /^(91|0)?[6-9]\d{9}$/.test(digits) ? "91" + digits.slice(-10) : "";
 }
 // Customer confirmation uses saved assignment records, never visible filtered cards.
 function buildCustomerAssignmentMessage(enquiryId) {
@@ -7906,6 +7904,7 @@ function renderLeadVenueAssignments(enquiryId) {
             }
             const message = buildCustomerAssignmentMessage(leadId);
             if (!message) { showToast("Assigned venue details unavailable. Refresh before sending.", "error"); return; }
+            if (!window.confirm("Open a customer WhatsApp draft for +" + phone + "?\n\nVerify the complete number and customer consent before opening. No automatic message is sent.")) return;
             const url = "https://wa.me/" + phone + "?text=" + encodeURIComponent(message);
             window.open(url, "_blank", "noopener,noreferrer");
         });
@@ -8361,6 +8360,7 @@ function renderAssignmentVenues() {
             }
             const message = buildCustomerAssignmentMessage(lead?.id);
             if (!message) { showAssignmentMessage("Assigned venue details unavailable. Refresh before sending.", "error"); return; }
+            if (!window.confirm("Open a customer WhatsApp draft for +" + phone + "?\n\nVerify the complete number and customer consent before opening. No automatic message is sent.")) return;
             const url = "https://wa.me/" + phone + "?text=" + encodeURIComponent(message);
             window.open(url, "_blank", "noopener,noreferrer");
         });
@@ -8767,6 +8767,7 @@ async function saveVenueAssignments(options = {}) {
 }
 
 function closeVenueAssignmentModal() {
+    window.smvCustomerWA?.close?.();
     resetVenueAssignmentSaveState();
 
     const modal = document.getElementById("venueAssignmentModal");

@@ -23,7 +23,7 @@
        '<p>'+esc([lead.event_date,spec.guests?spec.guests+' guests':'Guest count missing',budget?money(budget)+' budget / guest':'Check budget'].filter(Boolean).join(' · '))+'</p>'+
        '<div class="desk-scroll" tabindex="0"><table><tbody>'+labels.map((label,i)=>'<tr><th scope="row">'+label+'</th>'+columns.map(col=>i===0?'<th scope="col">'+esc(col[i])+'</th>':'<td>'+esc(col[i]||'—')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'+
        '<div class="desk-bottom"><span>Estimates use starting price × guests. Confirm availability, inclusions and final quote with each venue.</span>'+
-       (onApprove?'<div class="desk-confirm">'+(options.whatsapp?'<label class="desk-consent"><input type="checkbox" data-wa-consent> Customer •'+esc(options.mobileLast)+' agreed to a WhatsApp update (optional)</label>':'')+'<button class="desk-approve" type="button">Assign '+venues.length+' to partners</button>'+(options.whatsapp?'<button class="desk-approve-wa" type="button" disabled>Assign + WhatsApp draft</button>':'')+'</div>':'')+'</div>';
+       (onApprove?'<div class="desk-confirm">'+(options.whatsapp?'<label class="desk-consent"><input type="checkbox" data-wa-consent> Customer •'+esc(options.mobileLast)+' number verified and agreed to a customer WhatsApp draft (optional)</label>':'')+'<button class="desk-approve" type="button">Assign '+venues.length+' to partners</button>'+(options.whatsapp?'<button class="desk-approve-wa" type="button" disabled>Assign + Customer WhatsApp draft</button>':'')+'</div>':'')+'</div>';
     document.body.append(dialog);
     dialog.querySelector('.desk-close').onclick=()=>dialog.close();
     if(onApprove){
