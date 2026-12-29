@@ -31,6 +31,9 @@ async function run({review='pending',term='monthly',tier='premium',mode='publish
  }
  d.querySelector('[data-review]').click();await wait();
  if(locked){assert(!$('planReview'));w.close();return}
+ assert.match($('detail').textContent,/Address missing/);
+ assert($('verifyAddress'));assert(!$('verifyAddress').checkValidity());
+ assert.match($('selectedPrice').textContent,/Phone and WhatsApp hidden/);
  assert.equal($('finalPlan').value,'free');
  assert.equal($('finalPlan').options.length,4);
  $('finalPlan').value=tier;$('finalPlan').dispatchEvent(new w.Event('change'));
