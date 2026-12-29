@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <title>Event vendors · Select My Venue CRM</title>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
-<script defer src="employee/common.js"></script><script defer src="vendor-desk.js?v=20261229-plan-review"></script>
+<script defer src="employee/common.js"></script><script defer src="vendor-desk.js?v=20261229-payment-desk-1"></script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f7f6;color:#193933;font:15px/1.5 system-ui,sans-serif}
 [hidden]{display:none!important}header{background:#08372e;color:#fff;padding:20px 5vw}header a{color:#fff}a{color:#116554;text-decoration:none;font-weight:650}
@@ -14,7 +14,7 @@ article{background:white;border:1px solid #deebe5;padding:18px;margin:10px 0;bor
 article>div:first-child{flex:1 1 220px}article>div{min-width:0;flex:1 1 150px}nav{justify-content:start;margin:15px 0}
 input,button,select,textarea,.pill{border:1px solid #c5d9d1;border-radius:9px;padding:11px 15px;background:white;color:inherit;font:inherit;max-width:100%}
 button,.pill{cursor:pointer;font-weight:640}button:hover,.pill:hover{border-color:#09795c}button.on,.go{background:#075c49;color:white}button:disabled{opacity:.55;cursor:wait}
-#msg,#err{color:#983d25;white-space:pre-wrap}#search{flex:1 0 210px}
+#msg{color:#085a43}#msg.error,#err{color:#983d25;white-space:pre-wrap}#search{flex:1 0 210px}
 dialog{width:min(700px,96%);max-height:92dvh;border:0;border-radius:18px;padding:0;color:inherit;overflow-wrap:anywhere}dialog::backdrop{background:#001e18aa}
 dialog .line:first-child{position:sticky;top:0;background:#ebf6f2;padding:10px 18px;z-index:2}#detail{padding:22px}
 img{width:104px;height:82px;object-fit:cover;border-radius:9px;margin-right:5px}label{display:block;margin:12px 0}
@@ -26,6 +26,31 @@ form{border-top:1px solid #d8e7e1;margin-top:16px;padding-top:12px}form+p{margin
 #planReview [hidden]{display:none}
 #selectedPrice{font-weight:650;color:#0d604a;margin:5px 0}
 .pickers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px}
+#tabs{gap:8px;margin:20px 0 8px}
+#tabs button{min-height:46px;border-radius:12px}
+#guidance{color:#496258;font-size:14px}
+#payments:not(.on){border-color:#9fbdb2;color:#095344}
+#rows .stage{display:inline-block;color:#704906;background:#fff0cf;border-radius:8px;padding:4px 8px;font-weight:650;font-size:13px}
+#rows .stage.check{color:#125546;background:#e3f2eb}
+#rows small{margin-top:4px}
+#rows .payment-row{border-left:4px solid #bf8d38}
+#rows .payment-row>div:nth-child(3){flex-basis:195px}
+#rows .payment-row>div:nth-child(4){flex-basis:175px}
+#rows button{min-height:44px}
+#order{background:#edf7f1;border-radius:14px;display:grid;gap:7px;padding:16px;margin:14px 0}
+#order h3,#order p{margin:0}
+#order .warning{background:#fff2d9;color:#7d410a;padding:10px;border-radius:9px}
+#cancel button{color:#832e1b}
+#paymentHelp{font-size:14px}
+#approve button{width:100%}
+@media(max-width:620px){
+  #tabs{display:grid;grid-template-columns:1fr 1fr}
+  #tabs button{font-size:14px;padding:8px}
+  #tabs #requests{grid-column:1/-1}
+  #rows article>div,#rows .payment-row>div:nth-child(n){flex-basis:100%}
+  #rows button,#state,#kind{width:100%}
+  #detail{padding:16px}
+}
 </style></head>
 <body data-mode="admin">
 <header><b>SELECT MY VENUE &nbsp; / &nbsp; MASTER CRM</b><a href="workspaces.html">All workspaces ↗</a></header>
@@ -36,7 +61,8 @@ form{border-top:1px solid #d8e7e1;margin-top:16px;padding-top:12px}form+p{margin
 <form id="upi"><p>Only use the verified business account. Vendors see these details after you clear their business. Leave both fields empty to disable UPI.</p>
 <label>Business UPI ID<input maxlength="100" name="upi" autocomplete="off"></label><label>Payee name in UPI app<input name="payee" maxlength="80" autocomplete="off"></label>
 <label><input type="checkbox" name="verified" required> I checked these details against our own bank or intend to disable UPI.</label>
-<button class="go">Confirm payment settings</button><span id="payResult" role="status"></span></form></details><nav><button class="on" id="applications">Applications</button><button id="requests">Requests</button>
+<button class="go">Confirm payment settings</button><span id="payResult" role="status"></span></form></details><nav id="tabs" aria-label="Vendor workspace"><button class="on" id="applications">Applications</button><button id="payments">Plan requests</button><button id="requests">Quotes &amp; callbacks</button></nav>
+<p id="guidance"></p><nav aria-label="Filter records">
 <input type="search" id="search" placeholder="Search by name, service or number" aria-label="Search">
 <select id="kind" hidden aria-label="Enquiry type"><option value="">All requests</option><option value="match">Find a vendor</option><option value="quote">Profile quotes</option><option value="callback">Plan callbacks</option></select>
 <select id="state" aria-label="Status"></select></nav><div id="demand" hidden></div><section id="rows"></section></section></main>
