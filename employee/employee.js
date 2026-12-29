@@ -28,7 +28,7 @@
  const indiaLocal=s=>s?new Date(new Date(s).getTime()+330*60000).toISOString().slice(0,16):'';
  const display=(key,value)=>value?(key==='status'?label(value):value):(key==='food_preference'?'Any':'—');
  const marker=s=>String(s||'').startsWith('__SMV_STATUS_NOT_PICK__');
- const note=r=>String(r.internal_notes||r.contact_remark||'').trim();
+ const note=r=>String(r.internal_notes||(!r.vendor_meta_id&&r.contact_remark)||'').trim();
  const rowFor=target=>rows.find(r=>String(r.id)===target.closest('tr')?.dataset.id);
  const isEditing=()=>pending.size>0||body.querySelector('.emp-inline-editor')||
      body.contains(document.activeElement)&&document.activeElement.tagName==='SELECT';
@@ -52,7 +52,8 @@
    if(activeQuickFilter==='call-back')q=q.or('call_outcome.eq.Call Back,status.eq.converted');
    if(activeQuickFilter==='not-pick')q=q.or('status.eq.not-pick,call_outcome.eq.Not Picked');
    if(queue==='mine')q=q.eq('assigned_to',currentId);
-   if(queue&&queue!=='mine')q=q.not('status','in','(booked,closed,lost,not-interested)');
+   if(queue==='vendors')q=q.not('vendor_meta_id','is',null);
+   if(queue&&queue!=='mine'&&queue!=='vendors')q=q.not('status','in','(booked,closed,lost,not-interested)');
    if(queue==='today')q=onDate(q,'follow_up_at',day(new Date()));
    if(queue==='overdue')q=q.lt('follow_up_at',new Date().toISOString());
    if(queue==='unscheduled')q=q.is('follow_up_at',null);
@@ -60,7 +61,7 @@
    if(queue==='priority')q=q.in('priority',['urgent','high']);
    const search=el('search').value.replace(/[^\p{L}\p{M}\p{N}\s+@.-]/gu,'').trim();
    if(search){
-     const keys=['customer_name','mobile','preferred_area','location','occasion','source','internal_notes'];
+     const keys=['customer_name','mobile','preferred_area','location','occasion','source','internal_notes','requirements'];
      const terms=keys.map(k=>k+'.ilike.%'+search+'%');
      const digits=search.replace(/\D/g,'');
      if(/^[+\d\s.-]+$/.test(search)&&digits.length>=10)terms.push('mobile.ilike.%'+digits.slice(-10)+'%');
@@ -94,6 +95,7 @@
      button('view','◉','View comment')+button('edit','✎','Edit comment'):button('edit','＋','Add comment'))+'</div>';
  }
  function assignment(r){
+   if(r.vendor_meta_id)return '<a href="https://selectmyvenue.com/vendor-plans.html" target="_blank" rel="noopener noreferrer">Plans</a>';
    return team?.action(r,counts[r.id])||'<span class="assign-limit">Restricted</span>';
  }
  function renderRow(r){
@@ -105,7 +107,7 @@
    const cells=[
      '<strong class="lead-name">'+esc(r.customer_name||'Unknown customer')+'</strong>'+
        '<button type="button" class="phone-only expand" data-action="expand" aria-expanded="'+open+'">'+(open?'Less':'More')+'</button>',
-     phone,esc(date(r.created_at,true)),inline(r,'preferred_area'),dropdown(r,'source'),dropdown(r,'occasion'),
+     phone,esc(date(r.created_at,true)),inline(r,'preferred_area'),r.vendor_meta_id?'<strong>Vendor lead</strong>':dropdown(r,'source'),r.vendor_meta_id?'Registration':dropdown(r,'occasion'),
      inline(r,'event_date'),inline(r,'guests'),inline(r,'budget_per_person'),dropdown(r,'food_preference'),
      dropdown(r,'location'),dropdown(r,'status'),comments(r),
      '<button type="button" class="details" data-action="details">Details</button>',assignment(r)
@@ -341,6 +343,13 @@
  async function openLead(id){
   const actor=currentId;
   const {data,error}=await client.from('customer_enquiries').select('*').eq('id',id).single();if(!actor||actor!==currentId||el('leadDialog').open)return;if(error||!data){toast(error?.message||'Enquiry unavailable.');return;}
+  const vendor=Boolean(data.vendor_meta_id);
+  el('leadDialog').dataset.kind=vendor?'vendor':'enquiry';
+  const info=el('leadDialog').querySelector('[data-vendor-intake]');
+  info.hidden=!vendor;
+  info.querySelector('[data-vendor-ref]').textContent=vendor?'SMV-'+data.id:'';
+  info.querySelector('[data-vendor-answers]').textContent=vendor?data.requirements||'':'';
+  for(const key of ['source','occasion'])el('field_'+key).disabled=vendor;
   selected=data;el('leadDialog').querySelector('details').open=false;el('latestComment').textContent=note(data)?'Latest comment · '+note(data):'';el('leadTitle').textContent=data.customer_name;el('saveMessage').textContent='';el('conflictNotice').hidden=true;el('saveLead').disabled=false;el('newComment').value='';el('logCall').checked=false;
   for(const [key,,type] of fields){
    const control=el('field_'+key);let value=type==='datetime-local'?indiaLocal(data[key]):data[key]??'';
@@ -444,6 +453,7 @@
    if(turn!==session)return;
    channel=client.channel('employee-leads').on('postgres_changes',{event:'*',schema:'public',table:'customer_enquiries'},payload=>{
      if(turn!==session)return;
+     if(payload.eventType==='INSERT'&&payload.new?.vendor_meta_id)toast('New vendor lead · Open Vendor Leads in Work queue');
      const id=String(payload.new?.id||payload.old?.id);
      if(selected&&String(selected.id)===id)el('conflictNotice').hidden=false;
      if(commentRow&&String(commentRow.id)===id)el('commentMessage').textContent='Enquiry changed. Reopen before saving.';

@@ -381,6 +381,14 @@ async function performEnquiryLoad() {
             window.dispatchEvent(new CustomEvent('crm:sync', {detail:{state:'deferred'}}));
             return false;
         }
+        if (enquiriesLoaded) {
+            const existing = new Set(allLeads.filter(isVendorRegistration).map(r => String(r.id)));
+            const added = data.filter(r => isVendorRegistration(r) && !existing.has(String(r.id)));
+            if (added.length) {
+                const note = document.querySelector('[data-intake-note]');
+                if (note) note.textContent = added.length === 1 ? 'New vendor lead' : added.length + ' new vendor leads';
+            }
+        }
         allLeads = data;
         enquiriesLoaded = true;
         applyFilters();
@@ -451,6 +459,16 @@ function renderTableError(message) {
    SEARCH + FILTERS
    ========================================================= */
 
+function isVendorRegistration(lead) {
+    return Boolean(lead?.vendor_meta_id);
+}
+function intakeCategory(lead) {
+    if (isVendorRegistration(lead)) return 'vendors';
+    if (lead.source === 'Meta Ads - Venue Owner Form' || lead.occasion === 'Venue Owner Listing') return 'venues';
+    return 'customers';
+}
+let intakeFilter = new URLSearchParams(window.location.search).get('space') === 'vendor-leads' ? 'vendors' : 'all';
+
 function applyFilters() {
 
     const search =
@@ -462,7 +480,9 @@ function applyFilters() {
         allLeads.filter(
             lead => {
 
+                if (intakeFilter !== 'all' && intakeCategory(lead) !== intakeFilter) return false;
                 const searchable = [
+                    isVendorRegistration(lead) ? 'SMV-' + lead.id : '',
                     lead.customer_name,
                     lead.mobile,
                     lead.email,
@@ -506,7 +526,7 @@ function applyFilters() {
     if (['overdue','today','unscheduled'].includes(currentWorkView)) {
         filteredLeads.sort((a,b) => (Date.parse(a.follow_up_at) || Infinity) - (Date.parse(b.follow_up_at) || Infinity));
     }
-    const filterKey = [currentSearch, currentStatusFilter, currentWorkView, !!assignedOnly].join('|');
+    const filterKey = [intakeFilter, currentSearch, currentStatusFilter, currentWorkView, !!assignedOnly].join('|');
     if (filterKey !== leadPageFilterKey) { leadPage = 1; leadPageFilterKey = filterKey; }
     renderLeads();
 }
@@ -1111,8 +1131,8 @@ const preferredArea =
     const comment =
         safeValue(lead.internal_notes || lead.contact_remark).trim();
 
-    const ai =
-        getAILeadAnalysis(lead);
+    const vendorLead = isVendorRegistration(lead);
+    const ai = vendorLead ? {recommendation:'Review vendor registration'} : getAILeadAnalysis(lead);
 
     return `
         <tr
@@ -1144,14 +1164,14 @@ const preferredArea =
 </td>
 
             <td>
-                ${createSourceField(
+                ${vendorLead ? '<strong>Vendor lead</strong>' : createSourceField(
                     lead,
                     source
                 )}
             </td>
 
             <td>
-                ${createInlineField(
+                ${vendorLead ? 'Registration' : createInlineField(
                     lead,
                     "occasion",
                     occasion,
@@ -1281,7 +1301,7 @@ const preferredArea =
             </td>
 
             <td class="action-column assign-action-cell">
-
+                ${vendorLead ? '<a href="https://selectmyvenue.com/vendor-plans.html" target="_blank" rel="noopener noreferrer">Plans</a>' : `
                 <button
                     type="button"
                     class="venue-assign-btn"
@@ -1292,7 +1312,7 @@ const preferredArea =
                     <span class="assign-icon" aria-hidden="true">＋</span>
                     <span>Assign</span>
                     ${getAssignmentCount(id) ? `<span class="venue-assignment-count">${getAssignmentCount(id)}</span>` : ""}
-                </button>
+                </button>`}
 
             </td>
 
@@ -1323,6 +1343,7 @@ function matchesWorkView(lead, view, now = new Date()) {
     if (view === 'unscheduled') return !lead.follow_up_at;
     if (view === 'unassigned') return !lead.assigned_to;
     if (view === 'brief'||view === 'ready') {
+        if (isVendorRegistration(lead)) return false;
         const missing=window.SMVMatchingEngine?.criticalMissing(lead);
         const ready=missing&&missing.length===0&&lead.event_date>=indiaDay(now)&&lead.call_outcome!=='Wrong Number';
         return view==='ready'?ready:!!missing?.length;
@@ -1334,6 +1355,20 @@ function setupWorkViews() {
     const toolbar = document.getElementById('leadWorkViews');
     if (!toolbar || toolbar.dataset.ready) return;
     toolbar.dataset.ready = 'true';
+    const intake = document.getElementById('smvIntake');
+    if (intake) {
+        intake.value = intakeFilter;
+        intake.addEventListener('change', () => {
+            intakeFilter = intake.value;
+            if (intakeFilter === 'vendors') document.querySelector('[data-intake-note]').textContent = '';
+            const link = new URL(location.href);
+            if (['vendor-leads','enquiries'].includes(link.searchParams.get('space'))) {
+                link.searchParams.set('space', intakeFilter === 'vendors' ? 'vendor-leads' : 'enquiries');
+                history.replaceState(null, '', link);
+            }
+            applyFilters();
+        });
+    }
     document.getElementById('smvLeadQueue')?.addEventListener('change',event=>{
         currentWorkView=event.target.value; applyFilters();
     });
@@ -1348,6 +1383,8 @@ function setupWorkViews() {
 }
 function renderLeads() {
     setupWorkViews();
+    const link = document.getElementById('smvVendorLink');
+    if (link) link.textContent = 'Vendor Leads · ' + allLeads.filter(isVendorRegistration).length;
     const pages = Math.max(1, Math.ceil(filteredLeads.length / leadPageSize));
     leadPage = Math.max(1, Math.min(leadPage, pages));
     document.querySelectorAll('[data-work-view]').forEach(button => {
@@ -2772,6 +2809,14 @@ function openLeadModal(
 
     // Open the drawer first so an optional enhancement/history failure can never
     // make the Details button appear unresponsive.
+    const vendor = isVendorRegistration(lead);
+    modal.dataset.kind = vendor ? 'vendor' : 'enquiry';
+    const info = modal.querySelector('[data-vendor-intake]');
+    if (info) {
+        info.hidden = !vendor;
+        info.querySelector('[data-vendor-ref]').textContent = vendor ? 'SMV-' + lead.id : '';
+        info.querySelector('[data-vendor-answers]').textContent = vendor ? lead.requirements || '' : '';
+    }
     modal.hidden = false;
     document.body.style.overflow = "auto";
 
@@ -2786,7 +2831,7 @@ function openLeadModal(
     }
 
     try {
-        applyPremiumModalEnhancement(modal, lead);
+        if (!vendor) applyPremiumModalEnhancement(modal, lead);
     }
     catch (error) {
         console.warn("Lead premium insight could not load:", error);
@@ -3047,7 +3092,12 @@ function populateLeadModal(
         lead.occasion
     );
 
-    renderLeadVenueAssignments(lead.id);
+    const vendor = isVendorRegistration(lead);
+    for (const id of ['detailSource','detailEventType']) {
+        const field = document.getElementById(id);
+        if (field) field.disabled = vendor;
+    }
+    if (!vendor) renderLeadVenueAssignments(lead.id);
 }
 
 /* =========================================================
@@ -3198,6 +3248,9 @@ function ensureEventSelect(
             )
             .join("");
 
+    if (current && !Array.from(element.options).some(o => o.value === current)) {
+        element.add(new Option(current, current));
+    }
     element.value =
         current;
 }
@@ -8182,6 +8235,10 @@ async function openVenueAssignmentModal(enquiryId) {
         return;
     }
 
+    if (isVendorRegistration(lead)) {
+        showToast('Vendor registrations are handled in Vendor Leads.', 'warning');
+        return;
+    }
     assignmentCurrentLead = lead;
     window.smvCustomerWA?.open?.(lead, getSupabaseClient());
     assignmentSearch = "";

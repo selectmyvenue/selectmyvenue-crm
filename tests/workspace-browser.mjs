@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 // The browser is fully offline for these scenarios. Only synthetic records are used.
 function simulate(){
  const lead={id:42,customer_name:'Example customer',mobile:'9999999999',source:'Website',created_at:'2026-12-14T02:40:00Z',updated_at:'v1',internal_notes:'Sample call',status:'new',assigned_to:'agent',preferred_area:'Sector 67',location:'Gurgaon',guests:120,occasion:'Wedding',event_date:'2031-08-11',budget_per_person:1000,food_preference:'Veg'};
+ if(location.search==='?space=vendor-leads')Object.assign(lead,{vendor_meta_id:'10001234',occasion:'Vendor Registration',source:'Meta Ads - Vendor Form'});
  const venue={city:'Gurugram',area:'Sector 67',food_veg:true,price_min_per_person:850,capacity_min:100,capacity_max:200,venue_type:'Hotel',event_types:['Wedding'],venue_status:'approved',verification_status:'verified',plan_status:'active',public_profile_details:{dinnerVeg:950,spaces:[{kind:'Indoor Banquet Hall',name:'Main hall',seated:150,floating:180}]},updated_at:'v1'};
  window.saved=[];window.updates=[];
  const data={user:{id:'agent'},session:{user:{id:'agent'}}};
@@ -55,12 +56,25 @@ export async function testWorkspaces(browser){
    try{
      await page.goto('https://smv.invalid/');
      await page.waitForSelector('#directory:not([hidden])');
-     assert.equal(await page.locator('#desks a[target="_blank"][rel="noopener"]').count(),15);
+     assert.equal(await page.locator('#desks a[target="_blank"][rel="noopener"]').count(),16);
+     assert.equal(await page.locator('#desks a[href="dashboard.html?space=vendor-leads"]').count(),1);
      assert.equal(await page.locator('#desks a[href="vendor-desk.html"]').count(),1);
      assert.equal(await page.locator('#desks a[href="employee/index.html"]').count(),1);
      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
      await page.fill('#find','billing');
      assert.equal(await page.locator('#desks a').count(),1);
+     await page.goto('https://smv.invalid/dashboard.html?space=vendor-leads');
+     await page.waitForSelector('#smvIntake');
+     if (width<600) {
+       await page.waitForSelector('.smv-mobile-lead-card[data-lead-id="42"] .smv-mobile-lead-summary');
+       await page.click('.smv-mobile-lead-card[data-lead-id="42"] .smv-mobile-lead-summary');
+       await page.waitForSelector('.smv-mobile-lead-card [data-smv-proxy="view"]');
+       assert.equal(await page.locator('.smv-mobile-lead-card [data-smv-proxy="assign"]').count(),0);
+       assert.match(await page.locator('.smv-mobile-lead-card .smv-mobile-lead-details').innerText(),/Vendor lead/i);
+     } else await page.waitForSelector('#leadsTableBody .crm-lead-row');
+     assert.equal(await page.locator('#smvIntake').inputValue(),'vendors');
+     assert.equal(await page.locator('#leadsTableBody [data-action="assign-venue"]').count(),0);
+     assert.equal(await page.locator('#leadsTableBody a[href*="vendor-plans.html"]').count(),1);
      if(width===1365){
        const routes={
          enquiries:'.crm-main',venues:'#venueManagementSection',plans:'#smvPlanCenterPanel',

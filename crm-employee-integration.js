@@ -8,7 +8,13 @@ window.startEmployeeIntegration=async function(client){
  function showState(){state.textContent=!navigator.onLine?'Offline · showing saved workspace':pending&&editing()?'Updates waiting · finish editing':loading?'Syncing leads…':connected?'● Live lead updates':'Reconnecting · automatic refresh';}
  async function reload(){pending=true;if(loading||document.hidden||!navigator.onLine||editing()){showState();return;}pending=false;loading=true;showState();try{await window.loadEnquiries?.();lastSync=Date.now();}finally{loading=false;showState();}}
  const schedule=()=>{clearTimeout(timer);timer=setTimeout(reload,600);};window.addEventListener('online',schedule);window.addEventListener('offline',showState);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(pending||Date.now()-lastSync>90000))schedule();});setInterval(()=>{if(!document.hidden&&(pending||Date.now()-lastSync>90000))reload();},15000);
- try{await client.realtime.setAuth((await client.auth.getSession()).data.session?.access_token);client.channel('master-employee-leads').on('postgres_changes',{event:'*',schema:'public',table:'customer_enquiries'},()=>{pending=true;schedule();}).subscribe(s=>{connected=s==='SUBSCRIBED';showState();});}catch(e){console.warn('Live connection unavailable; automatic refresh remains enabled.',e);}
+ try{await client.realtime.setAuth((await client.auth.getSession()).data.session?.access_token);client.channel('master-employee-leads').on('postgres_changes',{event:'*',schema:'public',table:'customer_enquiries'},event=>{
+   if(event?.eventType==='INSERT'&&event.new?.vendor_meta_id){
+     const note=document.querySelector('[data-intake-note]');
+     if(note)note.textContent='New vendor lead';
+   }
+   pending=true;schedule();
+ }).subscribe(s=>{connected=s==='SUBSCRIBED';showState();});}catch(e){console.warn('Live connection unavailable; automatic refresh remains enabled.',e);}
 };
 
 (function(){

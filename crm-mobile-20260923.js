@@ -106,9 +106,9 @@
     const event=cleanText(cells[5]);
     const eventDate=cleanText(cells[6]);
     const guests=cleanText(cells[7]);
-    const location=cleanText(cells[8]);
-    const status=cleanText(cells[9]) || 'New';
-    const comment=cleanText(cells[10]);
+    const location=cleanText(cells[cells.length===15?10:8]);
+    const status=cleanText(cells[cells.length===15?11:9]) || 'New';
+    const comment=cleanText(cells[cells.length===15?12:10]);
     const viewButton=row.querySelector('[data-action="view"],.view-lead-btn');
     const assignButton=row.querySelector('[data-action="assign-venue"],.venue-assign-btn');
     const leadId=(viewButton?.dataset.id || assignButton?.dataset.id || row.dataset.id || ('row-'+index));

@@ -13,9 +13,10 @@
   <script defer src="../crm-employee-integration.js?v=20261227-assignment"></script>
   <script defer src="../smv-review.js?v=20261228-wa-guard"></script>
   <script defer src="assignment.js?v=20261228-wa-guard"></script>
-  <script defer src="employee.js?v=20261227-assignment"></script>
+  <script defer src="employee.js?v=20261228-vendor-intake-1"></script>
   <link rel="stylesheet" href="../smv-vendor-offer.css?v=20261228">
   <script defer src="../smv-vendor-offer.js?v=20261228"></script>
+<style>[data-vendor-intake][hidden],#leadDialog[data-kind="vendor"] [data-smv-vendor-offer]{display:none!important}</style>
 </head>
 <body class="employee-page">
 <header>
@@ -52,6 +53,7 @@
         <label>Status<select id="filterStatus"><option value="">All statuses</option></select></label>
         <label>Work queue<select id="workQueue">
           <option value="">All enquiries</option>
+          <option value="vendors">Vendor Leads</option>
           <option value="mine">Assigned to me</option>
           <option value="today">Follow up today</option>
           <option value="overdue">Overdue</option>
@@ -123,7 +125,11 @@
   </p>
   <div id="leadFields" class="form-grid">
   </div>
-  <section class="smv-vendor-offer" data-smv-vendor-offer aria-label="Offer vendor discovery">
+  <section class="smv-vendor-offer" data-vendor-intake hidden aria-label="Vendor registration">
+  <div><strong>Vendor registration · <span data-vendor-ref></span></strong><p data-vendor-answers style="white-space:pre-line;overflow-wrap:anywhere"></p></div>
+  <div class="smv-vendor-offer-actions"><a href="https://selectmyvenue.com/vendor-plans.html" target="_blank" rel="noopener noreferrer">Compare plans</a><a href="https://selectmyvenue.com/vendor-register.html?plan=free" target="_blank" rel="noopener noreferrer">Free registration</a></div>
+</section>
+<section class="smv-vendor-offer" data-smv-vendor-offer aria-label="Offer vendor discovery">
   <div><strong>Help customers complete their event</strong><p>Offer relevant vendor services alongside the venue search. Share only with interested customers; respect opt-outs.</p></div>
   <div class="smv-vendor-offer-actions">
     <button type="button" data-smv-vendor-offer-copy>Copy vendor offer</button>
