@@ -70,7 +70,59 @@
    }catch(err){el('msg').textContent=err.message;el('desk').hidden=true}
    finally{el('refresh').disabled=false}
  }
- function review({card:v,photos,receipts,portfolio}){
+ function planEditor(detail,v,plans){
+   const host=detail.querySelector('#planReview');
+   const active=v.review==='approved';
+   host.innerHTML='<h3>'+(active?'Upgrade free listing':'Choose plan & approve')+'</h3>'+
+     '<div class="pickers"><label>Final plan<select name="plan" id="finalPlan">'+plans.map(t=>
+       '<option value="'+e(t.id)+'" '+(t.id===v.plan?'selected ':'')+(t.fits?'':'disabled')+'>'+e(t.title)+(t.fits?'':' · portfolio too large')+'</option>').join('')+
+     '</select></label><label id="termLabel">Billing period<select id="finalTerm" name="term"><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></label></div>'+
+     '<p id="selectedPrice" role="status"></p><div id="planActions"></div>';
+   const tier=el('finalPlan'),term=el('finalTerm'),actions=el('planActions');
+   term.value=v.term;
+   function renderDecision(){
+     const pick=plans.find(t=>t.id===tier.value),price=pick[term.value],paid=Boolean(price);
+     el('termLabel').hidden=!paid;
+     if(!paid)term.value='monthly';
+     el('selectedPrice').textContent=pick.title+' · '+amount(price)+(paid?' / '+(term.value==='yearly'?'year':'month'):' · No expiry')+' · '+pick.photos+' photos · '+pick.packages+' packages';
+     if(!paid&&active){actions.textContent='Free is already active. Choose a paid plan to upgrade.';return;}
+     actions.innerHTML=(paid?'<label>Next step<select id="finalStep" name="mode"><option value="prepare">Save plan · wait for payment</option><option value="publish">Payment received · activate now</option></select></label>':'<input type="hidden" name="mode" value="publish">')+
+       '<div id="planPayment"></div>'+
+       '<label><input type="checkbox" required name="checked"> I verified the business, portfolio rights and the vendor’s agreement to this plan and billing period.</label>'+
+       '<button class="go" type="submit" id="savePlan"></button>';
+     function payment(){
+       const publish=!paid||el('finalStep').value==='publish';
+       host.elements.checked.checked=false;
+       el('planPayment').innerHTML=paid&&publish?
+         '<label>Bank reference<input name="reference" required pattern="[A-Za-z0-9_\\-]{6,64}" minlength="6" maxlength="64" autocomplete="off"></label>'+
+         '<label>Amount received (₹)<input type="number" name="amount" min="'+price+'" max="'+price+'" required placeholder="'+price+'"></label>'+
+         '<label><input type="checkbox" name="received" required> I checked the full credit in the SMV bank account.</label>':
+         paid?'<p>'+(active?'Free stays live until the payment is verified.':'The application will stay pending until payment is verified.')+'</p>':'';
+       el('savePlan').textContent=publish?(active?'Activate ':'Approve & publish ')+pick.title:'Save '+pick.title+' for payment';
+     }
+     if(paid)el('finalStep').onchange=payment;
+     payment();
+   }
+   tier.onchange=term.onchange=renderDecision;
+   renderDecision();
+   host.onsubmit=async ev=>{
+     ev.preventDefault();
+     const b=Object.fromEntries(new FormData(host));
+     const p=plans.find(x=>x.id===b.plan);
+     if(!p||!b.checked)return;
+     const price=p[b.term],label=p.title+' · '+amount(price)+(price?' / '+(b.term==='yearly'?'year':'month'):'');
+     if(!confirm((b.mode==='publish'?'Activate ':'Save for payment · ')+label+' for '+v.business+'?'))return;
+     const controls=detail.querySelectorAll('button,select,input');
+     controls.forEach(x=>x.disabled=true);
+     try{
+       const r=await api('admin-plan',{...b,id:v.id,revision:v.revision,price,checked:true,received:!!b.received});
+       el('modal').close();await refresh();
+       if(!el('desk').hidden)el('msg').textContent=v.business+' · '+r.plan+(r.review==='approved'?' is active.':' saved. Payment verification pending.');
+     }catch(err){el('err').textContent=err.message;el('err').scrollIntoView();}
+     finally{controls.forEach(x=>x.disabled=false);}
+   };
+ }
+ function review({card:v,photos,receipts,portfolio,choices=[]}){
    const p=v.profile,renew=v.review==='approved'||(v.review==='paused'&&Date.parse(v.expires_at)<=Date.now());
    const collect=!!v.next_plan||v.price&&(v.payment!=='verified'||renew);
    const approve=v.review!=='declined'&&(!renew||v.price||v.next_plan);
@@ -86,9 +138,9 @@
    (v.review_note?'<p>'+e(v.review_note)+'</p>':'')+(v.expires_at?'<p>Plan ends '+date(v.expires_at,true)+'</p>':'')+
    (status(v)==='approved'?'<p><a href="https://selectmyvenue.com/vendor.html?id='+v.id+'" target="_blank" rel="noopener">Public profile ↗</a></p>':'')+
    receipts.map(r=>'<p>Verified '+amount(r.price)+' · '+e(r.reference)+' · '+date(r.confirmed_at)+'</p>').join('')+
-   (clearance?'<form id="clear"><b>Step 1 · Check the business before payment</b><label><input required type="checkbox" name="checked"> I verified the business, contact, packages and rights to these photos.</label><button class="go">Unlock payment instructions</button></form>':'')+
+   (choices.length?'<form id="planReview"></form>':clearance?'<form id="clear"><b>Step 1 · Check the business before payment</b><label><input required type="checkbox" name="checked"> I verified the business, contact, packages and rights to these photos.</label><button class="go">Unlock payment instructions</button></form>':'')+
    (order?'<h3>Plan request · '+e(order.plan)+' · '+e(order.term)+' · '+amount(order.price)+'</h3><p>Bank reference submitted · '+e(order.reported||'none yet')+'</p><form id="cancel"><label>Cancel request only after checking for incoming funds<input name="note" required minlength="3" placeholder="Internal reason"></label><button>Cancel plan request</button></form>':'')+
-   (approve?'<form id="approve"><b>'+(renew?'Renew plan':'Review for publication')+'</b>'+
+   (!choices.length&&approve?'<form id="approve"><b>'+(renew?'Renew plan':'Review for publication')+'</b>'+
     '<label><input required type="checkbox" name="checked"> I verified the business, contact, packages and image permissions.</label>'+
     (collect?'<p>Match the credit with the SMV bank statement. A submitted reference is not proof of payment.'+(!renew&&v.reported_ref?' Vendor supplied <b>'+e(v.reported_ref)+'</b>.':'')+'</p>'+
     '<label>Bank reference<input required name="reference" minlength="6" maxlength="64" autocomplete="off"></label><label>Amount received (₹)<input name="amount" type="number" required min="'+collectPrice+'" max="'+collectPrice+'"></label>'+
@@ -107,7 +159,8 @@
    }
    const pref=v.notification_preferences||{};
    detail.insertAdjacentHTML('beforeend','<section style="margin-top:16px"><h3>Notification preferences</h3><p>Email: '+(pref.emailEnabled?e(pref.email)+' (unverified)':'Not opted in')+' · WhatsApp: '+(pref.whatsapp?'Opted in, unverified':'Not opted in')+'. External delivery is off; dashboard is active.</p></section>');
-   detail.querySelectorAll('form').forEach(f=>f.onsubmit=async ev=>{
+   if(choices.length)planEditor(detail,v,choices);
+   detail.querySelectorAll('form:not(#planReview)').forEach(f=>f.onsubmit=async ev=>{
      ev.preventDefault();
      const portfolioAction=f.id.startsWith('portfolio-');
      const decision=portfolioAction?f.id.replace('portfolio-',''):f.id==='hold'?reject:f.id!=='approve'?f.id:order?'activate':renew?'renew':'approve';
