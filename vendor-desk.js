@@ -31,7 +31,7 @@
  const reference=v=>v.next_plan?.reported||v.reported_ref||'';
  const planState=v=>reference(v)?(/^[0_-]+$/.test(reference(v))?'invalid':'verify'):
    v.next_plan||v.cleared_by?'unpaid':'business';
- const stages={verify:'Verify bank credit',invalid:'Check reference',unpaid:'Awaiting payment',business:'Review business first'};
+ const stages={missing:'Address missing',unchecked:'Address needs review',checked:'Address verified',verify:'Verify bank credit',invalid:'Check reference',unpaid:'Awaiting payment',business:'Review business first'};
  const planSummary=v=>{
    const p=v.next_plan||v,step=planState(v);
    const label=!v.next_plan?'New listing':p.plan===v.plan?'Renewal':'Upgrade';
@@ -41,23 +41,46 @@
      (reference(v)?'<small>Submitted · '+e(reference(v))+'</small>':'')+
      (v.portfolio_state==='pending'?'<small>Portfolio review pending</small>':'')+'</div>';
  };
+ const addressState=v=>v.address_checked?'checked':v.address_submitted?'unchecked':'missing';
+ const addressBadge=v=>'<small class="address-state '+addressState(v)+'">'+stages[addressState(v)]+'</small>';
+ function addressReview(v,photos){
+   const a=v.verification_address,p=v.profile;
+   const missing=[!v.owner_name&&'contact person',!/^[6-9]\d{9}$/.test(v.phone)&&'valid mobile',(!p.area||!v.city)&&'service area',!p.events?.length&&'events',
+     !p.packages?.every(k=>k.price>0&&k.info)&&'prices or inclusions',!p.packages?.length&&'package',!photos.filter(Boolean).length&&'photo',!v.consent_at&&'consent'].filter(Boolean);
+   return '<section class="address-box"><small>PRIVATE · BUSINESS VERIFICATION</small><h3>'+(a?.verified_at?'Address verified · '+date(a.verified_at):a?'Address needs review':'Address missing')+'</h3>'+
+     (a?'<p>'+e(a.line)+'<br>'+e(a.city)+' · '+e(a.pin)+'</p>':'<p>Ask the vendor for the full address or have them open Vendor dashboard → Business address.</p>')+
+     (v.review==='declined'?'':'<details><summary>'+(a?.verified_at?'Correct verified address':a?'Check address with vendor':'Add address during call')+'</summary>'+
+       '<form id="verifyAddress"><label>Shop or building, street and locality<input required minlength="10" maxlength="240" name="street" autocomplete="off" value="'+e(a?.line||'')+'"></label>'+
+       '<div class="pickers"><label>Business city<input required minlength="2" maxlength="80" name="addressCity" value="'+e(a?.city||v.city)+'"></label><label>Postal PIN code<input required inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" name="pin" value="'+e(a?.pin||'')+'"></label></div>'+
+       '<label><input type="checkbox" required name="checked"> I confirmed the address with the vendor for private SMV verification.</label><button class="go">Save verified address</button><small>Address only. Reopens this application without changing the plan, payment or publication.</small></form></details>')+
+     '<p><b>Application check</b> · '+[ [photos.length,'photo'],[p.packages.length,'package'],[p.events.length,'event'] ].map(([n,s])=>n+' '+s+(n===1?'':'s')).join(' · ')+'</p>'+
+     (missing.length?'<b>Follow up on '+e(missing.join(', '))+'</b>':'<p>Consent recorded '+date(v.consent_at)+'. Confirm the business, phone, pricing and photo rights on the call.</p>')+
+     '<p>'+(v.plan==='free'?'Free · Customers can request quotes. Phone and WhatsApp are hidden.':'Paid · Direct calls and WhatsApp are available only while the paid listing is active.')+'</p></section>';
+ }
+ function requestLocation(r){
+   if(r.kind==='callback')return '';
+   const place=[r.locality,r.city].filter(Boolean).join(', ');
+   const needed=[!place&&'area',!r.event_day&&'date',!r.guests&&'guests',!r.budget&&'budget'].filter(Boolean);
+   return '<small>'+e([place,r.kind==='quote'&&r.occasion,r.event_day,r.event_day&&r.slot,r.guests?r.guests+' guests':'',r.budget?amount(r.budget):''].filter(Boolean).join(' · '))+'</small>'+
+    (needed.length&&r.share_with!=='withdrawn'?'<small>Confirm '+e(needed.join(', '))+'</small>':'');
+ }
  const row=(r,isRequest)=>{
    const v=isRequest?listing(r.vendor_id):r;
    const name=isRequest?r.name:v.business;
    if(payments&&!payable(v))return '';
    const state=isRequest?r.handled?'handled':r.auto?'routed':'open':payments?planState(v):status(v);
    const filter=el('state').value;
-   if(filter!=='all'&&!(filter==='payment'?payable(v):filter==='portfolio'?v.portfolio_state==='pending':filter===state))return '';
+   if(filter!=='all'&&!(['unchecked','missing','checked'].includes(filter)?addressState(v)===filter:filter==='payment'?payable(v):filter==='portfolio'?v.portfolio_state==='pending':filter===state))return '';
    if(isRequest&&el('kind').value&&r.kind!==el('kind').value)return '';
-   if(![name,r.phone,r.id,r.brief,r.category,r.city,r.occasion,v?.business,v?.category,v?.city,v?.plan,v?.next_plan?.plan,v?.next_plan?.term,v?.term,reference(v||{})].join(' ').toLowerCase().includes(el('search').value.trim().toLowerCase()))return '';
+   if(![name,r.phone,r.id,r.brief,r.category,r.city,r.locality,r.occasion,v?.business,v?.category,v?.city,v?.plan,v?.next_plan?.plan,v?.next_plan?.term,v?.term,reference(v||{})].join(' ').toLowerCase().includes(el('search').value.trim().toLowerCase()))return '';
    if(!isRequest&&payable(v)){
      const when=v.next_plan?.submitted||v.created_at;
      return '<article class="payment-row"><div><b>'+e(name)+'</b><small>'+date(when,true)+'</small>'+tel(v.phone)+'</div>'+
-       '<div>'+e(v.category)+'<small>'+e(v.city)+'</small></div>'+planSummary(v)+
+       '<div>'+e(v.category)+'<small>'+e(v.city)+'</small>'+addressBadge(v)+'</div>'+planSummary(v)+
        '<button class="go" data-review="'+e(v.id)+'">'+(payments?'Review plan':'Open')+' →</button></article>';
    }
-   const details=isRequest?'<div><strong>'+e(r.kind==='match'?['Find a vendor',r.category,r.city,r.occasion].filter(Boolean).join(' · '):r.kind==='quote'?'Quote · '+(v?.business||r.vendor_id):'Plan callback')+'</strong><br>'+e(r.brief)+'<small>'+e([r.locality,r.event_day,r.slot,r.guests?r.guests+' guests':'',r.budget?amount(r.budget):''].filter(Boolean).join(' · '))+'</small><small>'+e(r.share_with==='withdrawn'?'Withdrawn • do not contact':r.share_with==='team'?'SMV only • do not forward':(r.waiting?'No reply in 24h • follow up. ':'')+((r.assigned||[]).map(a=>(listing(a.vendor_id)?.business||'Vendor')+' / '+a.stage).join(', ')||'No match • help customer'))+'</small></div>':
-    '<div>'+e(v.category)+'<small>'+e(v.city)+'</small></div><div><b>'+e(v.plan)+' · '+amount(v.price)+'</b><small>'+e(v.price?v.term+' · '+v.payment:'No payment required')+'</small></div>';
+   const details=isRequest?'<div><strong>'+e(r.kind==='match'?['Find a vendor',r.category,r.city,r.occasion].filter(Boolean).join(' · '):r.kind==='quote'?'Quote · '+(v?.business||r.vendor_id):'Plan callback')+'</strong><br>'+e(r.brief)+requestLocation(r)+'<small>'+e(r.share_with==='withdrawn'?'Withdrawn • do not contact':r.share_with==='team'?'SMV only • do not forward':(r.waiting?'No reply in 24h • follow up. ':'')+((r.assigned||[]).map(a=>(listing(a.vendor_id)?.business||'Vendor')+' / '+a.stage).join(', ')||'No match • help customer'))+'</small></div>':
+    '<div>'+e(v.category)+'<small>'+e(v.city)+'</small>'+addressBadge(v)+'</div><div><b>'+e(v.plan)+' · '+amount(v.price)+'</b><small>'+e(v.price?v.term+' · '+v.payment:'No payment required')+'</small></div>';
    return '<article><div><b>'+e(name)+'</b><small>'+date(r.created_at,true)+'</small>'+tel(r.phone)+'</div>'+details+
    '<div>'+e(title(state))+(isRequest?(v?'<small>Vendor '+tel(v.phone)+'</small>':''):(v.portfolio_state==='pending'?'<small>Portfolio review pending</small>':v.expires_at?'<small>Until '+date(v.expires_at)+'</small>':''))+'</div>'+
    (isRequest?r.handled?'':'<button data-done="'+r.id+'">Mark handled</button>':'<button data-review="'+v.id+'">Open →</button>')+'</article>';
@@ -86,10 +109,10 @@
    }
    el('guidance').textContent=inbox?'Customer quotes, matching enquiries and plan callbacks. For upgrades, open Plan requests.':
      payments?'Paid applications, upgrades and renewals. Check the actual credit in the SMV bank account before activation.':
-     'Review new listings and portfolio changes here. Paid applications also appear in Plan requests.';
-   const filters=inbox?['open','all','routed','handled']:payments?['all','verify','invalid','unpaid','business']:['all','pending','portfolio','payment','approved','expired','paused','declined'];
+     'Open an application to check the private address and portfolio. Filter by address status to find missing details.';
+   const filters=inbox?['open','all','routed','handled']:payments?['all','verify','invalid','unpaid','business']:['all','pending','missing','unchecked','checked','portfolio','payment','approved','expired','paused','declined'];
    el('state').innerHTML=filters.map(x=>'<option value="'+x+'">'+(stages[x]||title(x))+'</option>').join('');
-   el('search').placeholder=inbox?'Name, phone or service':'Name, phone, plan or reference';
+   el('search').placeholder=inbox?'Name, phone, service or area':'Name, phone, plan or reference';
    el('search').value='';render();
  }
  function route(){
@@ -121,11 +144,11 @@
      const pick=plans.find(t=>t.id===tier.value),price=pick[term.value],paid=Boolean(price);
      el('termLabel').hidden=!paid;
      if(!paid)term.value='monthly';
-     el('selectedPrice').textContent=pick.title+' · '+amount(price)+(paid?' / '+(term.value==='yearly'?'year':'month'):' · No expiry')+' · '+pick.photos+' photos · '+pick.packages+' packages';
+     el('selectedPrice').textContent=pick.title+' · '+amount(price)+(paid?' / '+(term.value==='yearly'?'year':'month'):' · No expiry')+' · '+pick.photos+' photos · '+pick.packages+' packages'+(paid?' · Public phone and WhatsApp after activation':' · Quote requests only. Phone and WhatsApp hidden.');
      if(!paid&&active){actions.textContent='Free is already active. Choose a paid plan to upgrade.';return;}
      actions.innerHTML=(paid?'<label>Next step<select id="finalStep" name="mode"><option value="prepare">Save plan · wait for payment</option><option value="publish">Payment received · activate now</option></select></label>':'<input type="hidden" name="mode" value="publish">')+
        '<div id="planPayment"></div>'+
-       '<label><input type="checkbox" required name="checked"> I verified the business, portfolio rights and the vendor’s agreement to this plan and billing period.</label>'+
+       '<label><input type="checkbox" required name="checked"> I verified the business, contact and portfolio rights. The vendor agreed to this plan, billing period and contact visibility.</label>'+
        '<button class="go" type="submit" id="savePlan"></button>';
      function payment(){
        const publish=!paid||el('finalStep').value==='publish';
@@ -167,10 +190,10 @@
    const detail=el('detail'),order=v.next_plan,collectPrice=order?order.price:v.price;
    const clearance=v.account_id&&v.review==='pending'&&v.price&&!v.cleared_by;
    detail.innerHTML='<small>'+e(v.category)+' · '+e(p.area)+', '+e(v.city)+'</small><h2>'+e(v.business)+'</h2>'+
-   '<p>'+e(v.owner_name)+' &nbsp; '+tel(v.phone)+'<small>'+e(v.id)+'</small></p><p>'+e(p.about)+'</p><p>'+e(p.events.join(' · '))+'</p>'+
+   '<p>'+e(v.owner_name)+' &nbsp; '+tel(v.phone)+'<small>'+e(v.id)+'</small></p>'+addressReview(v,photos)+'<p>'+e(p.about)+'</p><p>'+e(p.events.join(' · '))+'</p>'+
    photos.map((s,i)=>'<a target="_blank" rel="noopener" href="'+e(s)+'"><img alt="Photo '+(i+1)+'" src="'+e(s)+'"></a>').join('')+
    [p.instagram,p.video].filter(Boolean).map(s=>'<p><a target="_blank" rel="noopener noreferrer" href="'+e(s)+'">'+e(s)+' ↗</a></p>').join('')+
-   p.packages.map(k=>'<p><b>'+e(k.name)+' · '+amount(k.price)+'</b><br>'+e(k.info)+'</p>').join('')+
+   p.packages.map(k=>'<p><b>'+e(k.name)+' · '+amount(k.price)+(k.unit?' / '+e(k.unit):'')+'</b><br>'+e(k.info)+'</p>').join('')+
    '<h3>'+e(v.plan)+' · '+amount(v.price)+(v.price?' / '+e(v.term):'')+' · '+e(status(v))+'</h3>'+
    (v.review_note?'<p>'+e(v.review_note)+'</p>':'')+(v.expires_at?'<p>Plan ends '+date(v.expires_at,true)+'</p>':'')+
    (status(v)==='approved'?'<p><a href="https://selectmyvenue.com/vendor.html?id='+v.id+'" target="_blank" rel="noopener">Public profile ↗</a></p>':'')+
@@ -203,7 +226,21 @@
    const pref=v.notification_preferences||{};
    detail.insertAdjacentHTML('beforeend','<section style="margin-top:16px"><h3>Notification preferences</h3><p>Email: '+(pref.emailEnabled?e(pref.email)+' (unverified)':'Not opted in')+' · WhatsApp: '+(pref.whatsapp?'Opted in, unverified':'Not opted in')+'. External delivery is off; dashboard is active.</p></section>');
    if(choices.length)planEditor(detail,v,choices);
-   detail.querySelectorAll('form:not(#planReview)').forEach(f=>f.onsubmit=async ev=>{
+   const addressForm=detail.querySelector('#verifyAddress');
+   if(addressForm)addressForm.onsubmit=async ev=>{
+     ev.preventDefault();
+     const b=Object.fromEntries(new FormData(addressForm)),buttons=detail.querySelectorAll('button');
+     if(!b.checked||!confirm('Save the verified private address for '+v.business+'? Any other unsaved edits in this window will reset.'))return;
+     buttons.forEach(x=>x.disabled=true);
+     try{
+       await api('verify-address',{...b,checked:true,id:v.id,revision:v.revision});
+       el('modal').close();await refresh();
+       if(!el('desk').hidden&&!el('modal').open)review(await api('review',{id:v.id}));
+     }catch(err){
+       const out=el('modal').open?el('err'):el('msg');out.textContent=err.message;out.scrollIntoView();buttons.forEach(x=>x.disabled=false);
+     }
+   };
+   detail.querySelectorAll('form:not(#planReview):not(#verifyAddress)').forEach(f=>f.onsubmit=async ev=>{
      ev.preventDefault();
      const portfolioAction=f.id.startsWith('portfolio-');
      const decision=portfolioAction?f.id.replace('portfolio-',''):f.id==='hold'?reject:f.id!=='approve'?f.id:order?'activate':renew?'renew':'approve';
