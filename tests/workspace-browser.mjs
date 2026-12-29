@@ -65,7 +65,13 @@ export async function testWorkspaces(browser){
      assert.equal(await page.locator('#desks a').count(),1);
      await page.goto('https://smv.invalid/dashboard.html?space=vendor-leads');
      await page.waitForSelector('#smvIntake');
-     await page.waitForSelector('#leadsTableBody .crm-lead-row');
+     if (width<600) {
+       await page.waitForSelector('.smv-mobile-lead-card[data-lead-id="42"] .smv-mobile-lead-summary');
+       await page.click('.smv-mobile-lead-card[data-lead-id="42"] .smv-mobile-lead-summary');
+       await page.waitForSelector('.smv-mobile-lead-card [data-smv-proxy="view"]');
+       assert.equal(await page.locator('.smv-mobile-lead-card [data-smv-proxy="assign"]').count(),0);
+       assert.match(await page.locator('.smv-mobile-lead-card .smv-mobile-lead-details').innerText(),/Vendor lead/i);
+     } else await page.waitForSelector('#leadsTableBody .crm-lead-row');
      assert.equal(await page.locator('#smvIntake').inputValue(),'vendors');
      assert.equal(await page.locator('#leadsTableBody [data-action="assign-venue"]').count(),0);
      assert.equal(await page.locator('#leadsTableBody a[href*="vendor-plans.html"]').count(),1);
