@@ -3,7 +3,7 @@
  const {client,el,esc:e,date}=window.SMV;
  const base='https://uajqwyoqbbswkfiwosyw.supabase.co/functions/v1/smv-vendors?action=';
  const apiKey='sb_publishable_hfiuO4ZRn4VZmEkrN2RV-A_lZX_R3z7';
- let rows=[],requests=[],inbox=false,uid;
+ let rows=[],requests=[],inbox=false,payments=false,uid;
  const amount=n=>'₹'+Number(n).toLocaleString('en-IN');
  const status=v=>v.review==='approved'&&v.expires_at&&Date.parse(v.expires_at)<=Date.now()?'expired':v.review;
  const tel=n=>'<a href="tel:+91'+e(n)+'">+91 '+e(n)+'</a>';
@@ -26,22 +26,46 @@
    catch(err){el('payResult').textContent=err.message}finally{btn.disabled=false}
  };
  const listing=id=>rows.find(v=>v.id===id);
+ const title=t=>t?String(t)[0].toUpperCase()+String(t).slice(1):'';
+ const payable=v=>!!v.next_plan||(v.review==='pending'&&v.price>0);
+ const reference=v=>v.next_plan?.reported||v.reported_ref||'';
+ const planState=v=>reference(v)?(/^[0_-]+$/.test(reference(v))?'invalid':'verify'):
+   v.next_plan||v.cleared_by?'unpaid':'business';
+ const stages={verify:'Verify bank credit',invalid:'Check reference',unpaid:'Awaiting payment',business:'Review business first'};
+ const planSummary=v=>{
+   const p=v.next_plan||v,step=planState(v);
+   const label=!v.next_plan?'New listing':p.plan===v.plan?'Renewal':'Upgrade';
+   return '<div><b>'+e(title(p.plan))+' · '+amount(p.price)+'</b><small>'+label+' · '+e(p.term)+'</small>'+
+     (v.next_plan?'<small>Current plan · '+e(title(v.plan))+' ('+e(status(v))+')</small>':'')+'</div>'+
+     '<div><span class="stage '+(step==='verify'?'check':'')+'">'+stages[step]+'</span>'+
+     (reference(v)?'<small>Submitted · '+e(reference(v))+'</small>':'')+
+     (v.portfolio_state==='pending'?'<small>Portfolio review pending</small>':'')+'</div>';
+ };
  const row=(r,isRequest)=>{
    const v=isRequest?listing(r.vendor_id):r;
    const name=isRequest?r.name:v.business;
-   let state=isRequest?r.handled?'handled':r.auto?'routed':'open':v.portfolio_state==='pending'?'portfolio':v.next_plan?'payment':status(v);
-   if(el('state').value!=='all'&&el('state').value!==state)return '';
+   if(payments&&!payable(v))return '';
+   const state=isRequest?r.handled?'handled':r.auto?'routed':'open':payments?planState(v):status(v);
+   const filter=el('state').value;
+   if(filter!=='all'&&!(filter==='payment'?payable(v):filter==='portfolio'?v.portfolio_state==='pending':filter===state))return '';
    if(isRequest&&el('kind').value&&r.kind!==el('kind').value)return '';
-   if(![name,r.phone,r.id,r.brief,r.category,r.city,r.occasion,v?.business,v?.category,v?.city,v?.plan].join(' ').toLowerCase().includes(el('search').value.trim().toLowerCase()))return '';
+   if(![name,r.phone,r.id,r.brief,r.category,r.city,r.occasion,v?.business,v?.category,v?.city,v?.plan,v?.next_plan?.plan,v?.next_plan?.term,v?.term,reference(v||{})].join(' ').toLowerCase().includes(el('search').value.trim().toLowerCase()))return '';
+   if(!isRequest&&payable(v)){
+     const when=v.next_plan?.submitted||v.created_at;
+     return '<article class="payment-row"><div><b>'+e(name)+'</b><small>'+date(when,true)+'</small>'+tel(v.phone)+'</div>'+
+       '<div>'+e(v.category)+'<small>'+e(v.city)+'</small></div>'+planSummary(v)+
+       '<button class="go" data-review="'+e(v.id)+'">'+(payments?'Review plan':'Open')+' →</button></article>';
+   }
    const details=isRequest?'<div><strong>'+e(r.kind==='match'?['Find a vendor',r.category,r.city,r.occasion].filter(Boolean).join(' · '):r.kind==='quote'?'Quote · '+(v?.business||r.vendor_id):'Plan callback')+'</strong><br>'+e(r.brief)+'<small>'+e([r.locality,r.event_day,r.slot,r.guests?r.guests+' guests':'',r.budget?amount(r.budget):''].filter(Boolean).join(' · '))+'</small><small>'+e(r.share_with==='withdrawn'?'Withdrawn • do not contact':r.share_with==='team'?'SMV only • do not forward':(r.waiting?'No reply in 24h • follow up. ':'')+((r.assigned||[]).map(a=>(listing(a.vendor_id)?.business||'Vendor')+' / '+a.stage).join(', ')||'No match • help customer'))+'</small></div>':
     '<div>'+e(v.category)+'<small>'+e(v.city)+'</small></div><div><b>'+e(v.plan)+' · '+amount(v.price)+'</b><small>'+e(v.price?v.term+' · '+v.payment:'No payment required')+'</small></div>';
    return '<article><div><b>'+e(name)+'</b><small>'+date(r.created_at,true)+'</small>'+tel(r.phone)+'</div>'+details+
-   '<div>'+e(state)+(isRequest?(v?'<small>Vendor '+tel(v.phone)+'</small>':''):(v.next_plan?'<small>'+e(v.next_plan.plan)+' · '+amount(v.next_plan.price)+' · '+e(v.next_plan.reported||'awaiting UTR')+'</small>':v.review==='pending'&&v.price?'<small>'+e(v.reported_ref?'Check UTR '+v.reported_ref:v.cleared_by?'Awaiting payment':'Verify business first')+'</small>':v.expires_at?'<small>Until '+date(v.expires_at)+'</small>':v.price?'<small>Call for manual payment</small>':''))+'</div>'+
+   '<div>'+e(title(state))+(isRequest?(v?'<small>Vendor '+tel(v.phone)+'</small>':''):(v.portfolio_state==='pending'?'<small>Portfolio review pending</small>':v.expires_at?'<small>Until '+date(v.expires_at)+'</small>':''))+'</div>'+
    (isRequest?r.handled?'':'<button data-done="'+r.id+'">Mark handled</button>':'<button data-review="'+v.id+'">Open →</button>')+'</article>';
  };
  function render(){
-   el('applications').textContent='Applications · '+rows.filter(v=>v.review==='pending'||v.next_plan||v.portfolio_state==='pending').length+' pending';
-   el('requests').textContent='Vendor requests · '+requests.filter(r=>!r.handled&&!r.auto).length+' open';
+   el('applications').textContent='Applications · '+rows.filter(v=>v.review==='pending'||v.portfolio_state==='pending').length+' pending';
+   el('payments').textContent='Plan requests · '+rows.filter(payable).length;
+   el('requests').textContent='Quotes & callbacks · '+requests.filter(r=>!r.handled&&!r.auto).length+' open';
    el('kind').hidden=!inbox;
    el('demand').hidden=!inbox;
    if(inbox){
@@ -52,12 +76,25 @@
      }
      el('demand').textContent=demand.size?'Open needs · '+[...demand].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([s,n])=>s+' ('+n+')').join(' · '):'';
    }
-   el('rows').innerHTML=(inbox?requests:rows).map(r=>row(r,inbox)).join('')||'<article>No matching records.</article>';
+   const records=payments?rows.filter(payable).sort((a,b)=>Date.parse(b.next_plan?.submitted||b.created_at)-Date.parse(a.next_plan?.submitted||a.created_at)):inbox?requests:rows;
+   el('rows').innerHTML=records.map(r=>row(r,inbox)).join('')||'<article>'+(payments&&!records.length?'No outstanding plan requests. New paid applications, upgrades and renewals will appear here.':'No matching records.')+'</article>';
  }
  function tab(next){
-   inbox=next;el('applications').classList.toggle('on',!inbox);el('requests').classList.toggle('on',inbox);
-   el('state').innerHTML=(inbox?['open','all','routed','handled']:['all','portfolio','payment','pending','approved','expired','paused','declined']).map(x=>'<option value="'+x+'">'+x[0].toUpperCase()+x.slice(1)+'</option>').join('');
+   inbox=next==='requests';payments=next==='payments';
+   for(const id of ['applications','payments','requests']){
+     el(id).classList.toggle('on',next===id);el(id).setAttribute('aria-pressed',String(id===next));
+   }
+   el('guidance').textContent=inbox?'Customer quotes, matching enquiries and plan callbacks. For upgrades, open Plan requests.':
+     payments?'Paid applications, upgrades and renewals. Check the actual credit in the SMV bank account before activation.':
+     'Review new listings and portfolio changes here. Paid applications also appear in Plan requests.';
+   const filters=inbox?['open','all','routed','handled']:payments?['all','verify','invalid','unpaid','business']:['all','pending','portfolio','payment','approved','expired','paused','declined'];
+   el('state').innerHTML=filters.map(x=>'<option value="'+x+'">'+(stages[x]||title(x))+'</option>').join('');
+   el('search').placeholder=inbox?'Name, phone or service':'Name, phone, plan or reference';
    el('search').value='';render();
+ }
+ function route(){
+   const key=location.hash.slice(1);
+   tab(['payments','requests'].includes(key)?key:'applications');
  }
  async function refresh(){
    el('refresh').disabled=true;
@@ -66,8 +103,8 @@
      const cfg=x.settings||{};el('payStatus').textContent=cfg.upi?cfg.payee+' · '+cfg.upi:'Off · call for payment';
      el('upi').elements.upi.value=cfg.upi||'';el('upi').elements.payee.value=cfg.payee||'';el('upi').elements.verified.checked=false;
      el('desk').hidden=false;render();
-     el('msg').textContent='';
-   }catch(err){el('msg').textContent=err.message;el('desk').hidden=true}
+     el('msg').className='';el('msg').textContent='';
+   }catch(err){el('msg').className='error';el('msg').textContent=err.message;el('desk').hidden=true}
    finally{el('refresh').disabled=false}
  }
  function planEditor(detail,v,plans){
@@ -94,7 +131,7 @@
        const publish=!paid||el('finalStep').value==='publish';
        host.elements.checked.checked=false;
        el('planPayment').innerHTML=paid&&publish?
-         '<label>Bank reference<input name="reference" required pattern="[A-Za-z0-9_\\-]{6,64}" minlength="6" maxlength="64" autocomplete="off"></label>'+
+         '<label>Bank reference<input name="reference" required pattern="(?![0_\\-]+$)[A-Za-z0-9_\\-]{6,64}" title="Use a real transaction reference. Placeholder zeros are invalid." minlength="6" maxlength="64" autocomplete="off"></label>'+
          '<label>Amount received (₹)<input type="number" name="amount" min="'+price+'" max="'+price+'" required placeholder="'+price+'"></label>'+
          '<label><input type="checkbox" name="received" required> I checked the full credit in the SMV bank account.</label>':
          paid?'<p>'+(active?'Free stays live until the payment is verified.':'The application will stay pending until payment is verified.')+'</p>':'';
@@ -139,14 +176,20 @@
    (status(v)==='approved'?'<p><a href="https://selectmyvenue.com/vendor.html?id='+v.id+'" target="_blank" rel="noopener">Public profile ↗</a></p>':'')+
    receipts.map(r=>'<p>Verified '+amount(r.price)+' · '+e(r.reference)+' · '+date(r.confirmed_at)+'</p>').join('')+
    (choices.length?'<form id="planReview"></form>':clearance?'<form id="clear"><b>Step 1 · Check the business before payment</b><label><input required type="checkbox" name="checked"> I verified the business, contact, packages and rights to these photos.</label><button class="go">Unlock payment instructions</button></form>':'')+
-   (order?'<h3>Plan request · '+e(order.plan)+' · '+e(order.term)+' · '+amount(order.price)+'</h3><p>Bank reference submitted · '+e(order.reported||'none yet')+'</p><form id="cancel"><label>Cancel request only after checking for incoming funds<input name="note" required minlength="3" placeholder="Internal reason"></label><button>Cancel plan request</button></form>':'')+
-   (!choices.length&&approve?'<form id="approve"><b>'+(renew?'Renew plan':'Review for publication')+'</b>'+
+   (order?'<section id="order"><small>'+ (v.plan===order.plan?'Renewal':'Upgrade')+' request'+(order.submitted?' · '+date(order.submitted,true):'')+'</small><h3>'+e(title(v.plan))+' → '+e(title(order.plan))+' · '+amount(order.price)+' / '+e(order.term)+'</h3><p>Submitted bank reference · '+e(order.reported||'Not submitted')+'</p>'+
+     (planState(v)==='invalid'?'<p class="warning">Placeholder reference. Do not activate from this value. Confirm the actual transaction with your bank or cancel an unpaid test below.</p>':'')+'</section>':'')+
+   (!choices.length&&approve?'<form id="approve"><b>'+(order?(v.plan===order.plan?'Review renewal':'Review upgrade'):renew?'Renew plan':'Review for publication')+'</b>'+
     '<label><input required type="checkbox" name="checked"> I verified the business, contact, packages and image permissions.</label>'+
     (collect?'<p>Match the credit with the SMV bank statement. A submitted reference is not proof of payment.'+(!renew&&v.reported_ref?' Vendor supplied <b>'+e(v.reported_ref)+'</b>.':'')+'</p>'+
-    '<label>Bank reference<input required name="reference" minlength="6" maxlength="64" autocomplete="off"></label><label>Amount received (₹)<input name="amount" type="number" required min="'+collectPrice+'" max="'+collectPrice+'"></label>'+
+    '<label>Bank reference from SMV statement<input required name="reference" pattern="(?![0_\\-]+$)[A-Za-z0-9_\\-]{6,64}" title="Use the bank reference from the statement. Placeholder zeros are invalid." minlength="6" maxlength="64" autocomplete="off"></label><label>Amount received (₹)<input name="amount" type="number" required placeholder="'+collectPrice+'" min="'+collectPrice+'" max="'+collectPrice+'"></label>'+
     '<label><input required type="checkbox" name="received"> I confirmed the full payment in the SMV account.</label>':'')+
     '<button class="go">'+(order?'Verify bank credit & activate':renew?'Record payment & renew':v.review==='paused'?'Restore profile':'Approve & publish')+'</button></form>':'')+
+   (order?'<form id="cancel"><strong>Cancel plan request</strong><p id="paymentHelp">For an unpaid or test request, first check for incoming funds. The current listing and plan stay unchanged.</p><label>Internal reason<input name="note" required minlength="3" maxlength="400" placeholder="Reason for cancellation"></label><button>Cancel plan request</button></form>':'')+
    (reject?'<form id="hold"><label>Internal reason<textarea name="note" required minlength="3" maxlength="400"></textarea></label><button>'+(reject==='pause'?'Unpublish & pause':'Decline application')+'</button></form>':'');
+   if(order){
+     const orderBox=el('order');
+     detail.querySelector('h2').after(orderBox);
+   }
    if(portfolio){
      const d=portfolio,pr=d.profile;
      detail.insertAdjacentHTML('afterbegin','<section style="border:2px solid #18745f;border-radius:12px;padding:16px;margin-bottom:16px"><h2>Pending portfolio review</h2><p>Current public listing remains unchanged until approval. Compare the proposed details with the current listing below.</p>'+
@@ -164,13 +207,15 @@
      ev.preventDefault();
      const portfolioAction=f.id.startsWith('portfolio-');
      const decision=portfolioAction?f.id.replace('portfolio-',''):f.id==='hold'?reject:f.id!=='approve'?f.id:order?'activate':renew?'renew':'approve';
-     if(!confirm('Confirm '+decision+' for '+v.business+'?'))return;
+     const prompt=decision==='activate'?'Activate '+title(order.plan)+' · '+amount(order.price)+' / '+order.term+' for '+v.business+' after confirming the bank credit?':decision==='cancel'?'Cancel this plan request for '+v.business+'? Confirm no payment was received.':'Confirm '+decision+' for '+v.business+'?';
+     if(!confirm(prompt))return;
      const b=Object.fromEntries(new FormData(f));
      const buttons=detail.querySelectorAll('button');
      buttons.forEach(x=>x.disabled=true);
      try{
        await api(portfolioAction?'portfolio-decision':'decide',{...b,checked:!!b.checked,received:!!b.received,id:v.id,revision:v.revision,decision});
        el('modal').close();await refresh();
+       if(!el('desk').hidden&&order&&!portfolioAction)el('msg').textContent=v.business+(decision==='cancel'?' · Request cancelled. Current plan unchanged.':' · '+title(order.plan)+' is active.');
      }catch(err){el('err').textContent=err.message;el('err').scrollIntoView();buttons.forEach(x=>x.disabled=false)}
    });
    el('err').textContent='';el('modal').showModal();el('modal').scrollTop=0;
@@ -180,12 +225,15 @@
    try{
      if(btn.dataset.review)review(await api('review',{id:btn.dataset.review}));
      if(btn.dataset.done){await api('handled',{id:btn.dataset.done});await refresh()}
-   }catch(err){el('msg').textContent=err.message}finally{btn.disabled=false}
+   }catch(err){el('msg').className='error';el('msg').textContent=err.message}finally{btn.disabled=false}
  };
  el('search').oninput=el('state').onchange=el('kind').onchange=render;
  el('close').onclick=()=>el('modal').close();
- el('refresh').onclick=refresh;el('applications').onclick=()=>tab(false);el('requests').onclick=()=>tab(true);
+ el('refresh').onclick=refresh;for(const id of ['applications','payments','requests'])el(id).onclick=()=>{
+   if(location.hash==='#'+id)tab(id);else location.hash=id;
+ };
+ window.addEventListener('hashchange',route);
  client.auth.onAuthStateChange((event,s)=>{if(event==='SIGNED_OUT'||(uid&&s&&s.user.id!==uid))exit()});
- tab(false);refresh();
+ route();refresh();
 })();
 
