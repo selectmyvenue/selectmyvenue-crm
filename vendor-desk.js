@@ -29,9 +29,9 @@
  const title=t=>t?String(t)[0].toUpperCase()+String(t).slice(1):'';
  const payable=v=>!!v.next_plan||(v.review==='pending'&&v.price>0);
  const reference=v=>v.next_plan?.reported||v.reported_ref||'';
- const planState=v=>reference(v)?(/^[0_-]+$/.test(reference(v))?'invalid':'verify'):
+ const planState=v=>v.checkout_id?'gateway':reference(v)?(/^[0_-]+$/.test(reference(v))?'invalid':'verify'):
    v.next_plan||v.cleared_by?'unpaid':'business';
- const stages={missing:'Address missing',unchecked:'Address needs review',checked:'Address verified',verify:'Verify bank credit',invalid:'Check reference',unpaid:'Awaiting payment',business:'Review business first'};
+ const stages={gateway:'Razorpay checkout pending',missing:'Address missing',unchecked:'Address needs review',checked:'Address verified',verify:'Verify bank credit',invalid:'Check reference',unpaid:'Awaiting payment',business:'Review business first'};
  const planSummary=v=>{
    const p=v.next_plan||v,step=planState(v);
    const label=!v.next_plan?'New listing':p.plan===v.plan?'Renewal':'Upgrade';
@@ -110,7 +110,7 @@
    el('guidance').textContent=inbox?'Customer quotes, matching enquiries and plan callbacks. For upgrades, open Plan requests.':
      payments?'Paid applications, upgrades and renewals. Check the actual credit in the SMV bank account before activation.':
      'Open an application to check the private address and portfolio. Filter by address status to find missing details.';
-   const filters=inbox?['open','all','routed','handled']:payments?['all','verify','invalid','unpaid','business']:['all','pending','missing','unchecked','checked','portfolio','payment','approved','expired','paused','declined'];
+   const filters=inbox?['open','all','routed','handled']:payments?['all','verify','invalid','unpaid','gateway','business']:['all','pending','missing','unchecked','checked','portfolio','payment','approved','expired','paused','declined'];
    el('state').innerHTML=filters.map(x=>'<option value="'+x+'">'+(stages[x]||title(x))+'</option>').join('');
    el('search').placeholder=inbox?'Name, phone, service or area':'Name, phone, plan or reference';
    el('search').value='';render();
@@ -123,6 +123,12 @@
    el('refresh').disabled=true;
    try{
      const x=await api('queue');rows=x.rows;requests=x.requests;
+     const flags=x.features||{},on=value=>value?'On':'Off';
+     el('serviceStatus').textContent='Vendor services · Dashboard inbox on · SMS OTP '+on(flags.sms)+' · Email alerts '+on(flags.email)+' · WhatsApp alerts '+on(flags.whatsapp)+' · Razorpay '+on(flags.razor);
+     const problems=x.exceptions||[],box=el('paymentExceptions');
+     box.hidden=!problems.length;
+     box.innerHTML=problems.length?'<strong>Gateway payments to reconcile</strong><p>Check these payments with Razorpay before taking any action. Do not collect again.</p>'+
+       problems.map(r=>'<p>'+e(rows.find(v=>v.id===r.vendor_id)?.business||r.vendor_id)+' · '+amount(r.price)+' · '+e(r.payment_id)+'</p>').join(''):'';
      const cfg=x.settings||{};el('payStatus').textContent=cfg.upi?cfg.payee+' · '+cfg.upi:'Off · call for payment';
      el('upi').elements.upi.value=cfg.upi||'';el('upi').elements.payee.value=cfg.payee||'';el('upi').elements.verified.checked=false;
      el('desk').hidden=false;render();
@@ -182,13 +188,14 @@
      finally{controls.forEach(x=>x.disabled=false);}
    };
  }
- function review({card:v,photos,receipts,portfolio,choices=[]}){
+ function review({card:v,photos,receipts,portfolio,choices=[],features={}}){
+   if(v.checkout_id)choices=[];
    const p=v.profile,renew=v.review==='approved'||(v.review==='paused'&&Date.parse(v.expires_at)<=Date.now());
    const collect=!!v.next_plan||v.price&&(v.payment!=='verified'||renew);
-   const approve=v.review!=='declined'&&(!renew||v.price||v.next_plan);
-   const reject=v.next_plan?'':v.review==='approved'?'pause':v.review==='pending'?'decline':'';
+   const approve=!v.checkout_id&&v.review!=='declined'&&(!renew||v.price||v.next_plan);
+   const reject=v.checkout_id||v.next_plan?'':v.review==='approved'?'pause':v.review==='pending'?'decline':'';
    const detail=el('detail'),order=v.next_plan,collectPrice=order?order.price:v.price;
-   const clearance=v.account_id&&v.review==='pending'&&v.price&&!v.cleared_by;
+   const clearance=!v.checkout_id&&v.account_id&&v.review==='pending'&&v.price&&!v.cleared_by;
    detail.innerHTML='<small>'+e(v.category)+' · '+e(p.area)+', '+e(v.city)+'</small><h2>'+e(v.business)+'</h2>'+
    '<p>'+e(v.owner_name)+' &nbsp; '+tel(v.phone)+'<small>'+e(v.id)+'</small></p>'+addressReview(v,photos)+'<p>'+e(p.about)+'</p><p>'+e(p.events.join(' · '))+'</p>'+
    photos.map((s,i)=>'<a target="_blank" rel="noopener" href="'+e(s)+'"><img alt="Photo '+(i+1)+'" src="'+e(s)+'"></a>').join('')+
@@ -197,7 +204,8 @@
    '<h3>'+e(v.plan)+' · '+amount(v.price)+(v.price?' / '+e(v.term):'')+' · '+e(status(v))+'</h3>'+
    (v.review_note?'<p>'+e(v.review_note)+'</p>':'')+(v.expires_at?'<p>Plan ends '+date(v.expires_at,true)+'</p>':'')+
    (status(v)==='approved'?'<p><a href="https://selectmyvenue.com/vendor.html?id='+v.id+'" target="_blank" rel="noopener">Public profile ↗</a></p>':'')+
-   receipts.map(r=>'<p>Verified '+amount(r.price)+' · '+e(r.reference)+' · '+date(r.confirmed_at)+'</p>').join('')+
+   receipts.map(r=>'<p>'+(r.method==='razorpay'?'Razorpay · ':'')+'Verified '+amount(r.price)+' · '+e(r.reference)+' · '+date(r.confirmed_at)+'</p>').join('')+
+   (v.checkout_id?'<p class="warning">Razorpay checkout pending. Wait for confirmation or expiry and refresh before taking any payment. Do not record a second payment.</p>':'')+
    (choices.length?'<form id="planReview"></form>':clearance?'<form id="clear"><b>Step 1 · Check the business before payment</b><label><input required type="checkbox" name="checked"> I verified the business, contact, packages and rights to these photos.</label><button class="go">Unlock payment instructions</button></form>':'')+
    (order?'<section id="order"><small>'+ (v.plan===order.plan?'Renewal':'Upgrade')+' request'+(order.submitted?' · '+date(order.submitted,true):'')+'</small><h3>'+e(title(v.plan))+' → '+e(title(order.plan))+' · '+amount(order.price)+' / '+e(order.term)+'</h3><p>Submitted bank reference · '+e(order.reported||'Not submitted')+'</p>'+
      (planState(v)==='invalid'?'<p class="warning">Placeholder reference. Do not activate from this value. Confirm the actual transaction with your bank or cancel an unpaid test below.</p>':'')+'</section>':'')+
@@ -207,7 +215,7 @@
     '<label>Bank reference from SMV statement<input required name="reference" pattern="(?![0_\\-]+$)[A-Za-z0-9_\\-]{6,64}" title="Use the bank reference from the statement. Placeholder zeros are invalid." minlength="6" maxlength="64" autocomplete="off"></label><label>Amount received (₹)<input name="amount" type="number" required placeholder="'+collectPrice+'" min="'+collectPrice+'" max="'+collectPrice+'"></label>'+
     '<label><input required type="checkbox" name="received"> I confirmed the full payment in the SMV account.</label>':'')+
     '<button class="go">'+(order?'Verify bank credit & activate':renew?'Record payment & renew':v.review==='paused'?'Restore profile':'Approve & publish')+'</button></form>':'')+
-   (order?'<form id="cancel"><strong>Cancel plan request</strong><p id="paymentHelp">For an unpaid or test request, first check for incoming funds. The current listing and plan stay unchanged.</p><label>Internal reason<input name="note" required minlength="3" maxlength="400" placeholder="Reason for cancellation"></label><button>Cancel plan request</button></form>':'')+
+   (order&&!v.checkout_id?'<form id="cancel"><strong>Cancel plan request</strong><p id="paymentHelp">For an unpaid or test request, first check for incoming funds. The current listing and plan stay unchanged.</p><label>Internal reason<input name="note" required minlength="3" maxlength="400" placeholder="Reason for cancellation"></label><button>Cancel plan request</button></form>':'')+
    (reject?'<form id="hold"><label>Internal reason<textarea name="note" required minlength="3" maxlength="400"></textarea></label><button>'+(reject==='pause'?'Unpublish & pause':'Decline application')+'</button></form>':'');
    if(order){
      const orderBox=el('order');
@@ -224,7 +232,8 @@
        '<form id="portfolio-decline"><label>Reason for returning to vendor<textarea name="note" required minlength="3" maxlength="400"></textarea></label><button>Return changes</button></form></section>');
    }
    const pref=v.notification_preferences||{};
-   detail.insertAdjacentHTML('beforeend','<section style="margin-top:16px"><h3>Notification preferences</h3><p>Email: '+(pref.emailEnabled?e(pref.email)+' (unverified)':'Not opted in')+' · WhatsApp: '+(pref.whatsapp?'Opted in, unverified':'Not opted in')+'. External delivery is off; dashboard is active.</p></section>');
+   const channel=(opt,verified,enabled)=>!opt?'Not opted in':(verified?'Verified':'Unverified')+' · '+(verified&&enabled?'Enabled for live listings':'Delivery off');
+   detail.insertAdjacentHTML('beforeend','<section style="margin-top:16px"><h3>Notification preferences</h3><p>Mobile OTP · '+(v.phone_verified_at?'Verified':'Unverified')+'</p><p>Email · '+(pref.emailEnabled?e(pref.email)+' · ':'')+channel(pref.emailEnabled,v.email_verified_at,features.email)+'</p><p>WhatsApp · '+channel(pref.whatsapp,v.phone_verified_at,features.whatsapp)+'</p></section>');
    if(choices.length)planEditor(detail,v,choices);
    const addressForm=detail.querySelector('#verifyAddress');
    if(addressForm)addressForm.onsubmit=async ev=>{
