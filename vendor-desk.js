@@ -124,7 +124,7 @@
    try{
      const x=await api('queue');rows=x.rows;requests=x.requests;
      const flags=x.features||{},on=value=>value?'On':'Off';
-     el('serviceStatus').textContent='Vendor services · Dashboard inbox on · SMS OTP '+on(flags.sms)+' · Email alerts '+on(flags.email)+' · WhatsApp alerts '+on(flags.whatsapp)+' · Razorpay '+on(flags.razor);
+     el('serviceStatus').textContent='Vendor services · Dashboard inbox on · SMS OTP '+on(flags.sms)+' · WhatsApp OTP '+on(flags.whatsappOtp)+' · Email alerts '+on(flags.email)+' · WhatsApp alerts '+(flags.whatsappPending?'Awaiting Meta confirmation':on(flags.whatsapp))+' · Razorpay '+on(flags.razor);
      const problems=x.exceptions||[],box=el('paymentExceptions');
      box.hidden=!problems.length;
      box.innerHTML=problems.length?'<strong>Gateway payments to reconcile</strong><p>Check these payments with Razorpay before taking any action. Do not collect again.</p>'+
