@@ -189,23 +189,25 @@
    };
  }
  function review({card:v,photos,receipts,portfolio,choices=[],features={}}){
-   if(v.checkout_id)choices=[];
+   const addressPending=!v.verification_address?.verified_at;
+   if(v.checkout_id||addressPending)choices=[];
    const p=v.profile,renew=v.review==='approved'||(v.review==='paused'&&Date.parse(v.expires_at)<=Date.now());
    const collect=!!v.next_plan||v.price&&(v.payment!=='verified'||renew);
-   const approve=!v.checkout_id&&v.review!=='declined'&&(!renew||v.price||v.next_plan);
+   const approve=!addressPending&&!v.checkout_id&&v.review!=='declined'&&(!renew||v.price||v.next_plan);
    const reject=v.checkout_id||v.next_plan?'':v.review==='approved'?'pause':v.review==='pending'?'decline':'';
    const detail=el('detail'),order=v.next_plan,collectPrice=order?order.price:v.price;
-   const clearance=!v.checkout_id&&v.account_id&&v.review==='pending'&&v.price&&!v.cleared_by;
+   const clearance=!addressPending&&!v.checkout_id&&v.account_id&&v.review==='pending'&&v.price&&!v.cleared_by;
    detail.innerHTML='<small>'+e(v.category)+' · '+e(p.area)+', '+e(v.city)+'</small><h2>'+e(v.business)+'</h2>'+
    '<p>'+e(v.owner_name)+' &nbsp; '+tel(v.phone)+'<small>'+e(v.id)+'</small></p>'+addressReview(v,photos)+'<p>'+e(p.about)+'</p><p>'+e(p.events.join(' · '))+'</p>'+
    photos.map((s,i)=>'<a target="_blank" rel="noopener" href="'+e(s)+'"><img alt="Photo '+(i+1)+'" src="'+e(s)+'"></a>').join('')+
    [p.instagram,p.video].filter(Boolean).map(s=>'<p><a target="_blank" rel="noopener noreferrer" href="'+e(s)+'">'+e(s)+' ↗</a></p>').join('')+
-   p.packages.map(k=>'<p><b>'+e(k.name)+' · '+amount(k.price)+(k.unit?' / '+e(k.unit):'')+'</b><br>'+e(k.info)+'</p>').join('')+
+   p.packages.map(k=>'<p><b>'+e(k.name)+' · '+amount(k.price)+(k.unit?' / '+e(k.unit):'')+'</b><br>'+e(k.info)+(k.unit==='guest'&&k.minGuests?' · Minimum '+e(k.minGuests)+' guests':'')+'</p>').join('')+
    '<h3>'+e(v.plan)+' · '+amount(v.price)+(v.price?' / '+e(v.term):'')+' · '+e(status(v))+'</h3>'+
    (v.review_note?'<p>'+e(v.review_note)+'</p>':'')+(v.expires_at?'<p>Plan ends '+date(v.expires_at,true)+'</p>':'')+
    (status(v)==='approved'?'<p><a href="https://selectmyvenue.com/vendor.html?id='+v.id+'" target="_blank" rel="noopener">Public profile ↗</a></p>':'')+
    receipts.map(r=>'<p>'+(r.method==='razorpay'?'Razorpay · ':'')+'Verified '+amount(r.price)+' · '+e(r.reference)+' · '+date(r.confirmed_at)+'</p>').join('')+
    (v.checkout_id?'<p class="warning">Razorpay checkout pending. Wait for confirmation or expiry and refresh before taking any payment. Do not record a second payment.</p>':'')+
+   (addressPending&&v.review!=='declined'?'<p class="warning">Verify the private business address above to unlock approval and plan activation. This does not change an existing listing.</p>':'')+
    (choices.length?'<form id="planReview"></form>':clearance?'<form id="clear"><b>Step 1 · Check the business before payment</b><label><input required type="checkbox" name="checked"> I verified the business, contact, packages and rights to these photos.</label><button class="go">Unlock payment instructions</button></form>':'')+
    (order?'<section id="order"><small>'+ (v.plan===order.plan?'Renewal':'Upgrade')+' request'+(order.submitted?' · '+date(order.submitted,true):'')+'</small><h3>'+e(title(v.plan))+' → '+e(title(order.plan))+' · '+amount(order.price)+' / '+e(order.term)+'</h3><p>Submitted bank reference · '+e(order.reported||'Not submitted')+'</p>'+
      (planState(v)==='invalid'?'<p class="warning">Placeholder reference. Do not activate from this value. Confirm the actual transaction with your bank or cancel an unpaid test below.</p>':'')+'</section>':'')+
@@ -227,7 +229,7 @@
        '<h3>'+e(d.business)+'</h3><p>'+e(d.owner_name)+' · '+tel(d.phone)+'</p><p>'+e(d.category)+' · '+e(pr.area)+', '+e(d.city)+'</p><p>'+e(pr.about)+'</p><p>'+e(pr.events.join(' · '))+'</p>'+
        d.photos.map((url,i)=>'<a target="_blank" rel="noopener" href="'+e(url)+'"><img alt="Proposed photo '+(i+1)+'" src="'+e(url)+'"></a>').join('')+
        [pr.instagram,pr.video].filter(Boolean).map(url=>'<p><a target="_blank" rel="noopener noreferrer" href="'+e(url)+'">'+e(url)+'</a></p>').join('')+
-       pr.packages.map(k=>'<p><b>'+e(k.name)+' · '+amount(k.price)+' / '+e(k.unit)+'</b><br>'+e(k.info)+'</p>').join('')+
+       pr.packages.map(k=>'<p><b>'+e(k.name)+' · '+amount(k.price)+' / '+e(k.unit)+'</b><br>'+e(k.info)+(k.unit==='guest'&&k.minGuests?' · Minimum '+e(k.minGuests)+' guests':'')+'</p>').join('')+
        (v.review==='approved'?'<form id="portfolio-approve"><label><input type="checkbox" name="checked" required> I verified the business, details, contact and rights to all proposed photos.</label><button class="go">Approve & publish changes</button></form>':'<p>Restore the listing before approval.</p>')+
        '<form id="portfolio-decline"><label>Reason for returning to vendor<textarea name="note" required minlength="3" maxlength="400"></textarea></label><button>Return changes</button></form></section>');
    }
