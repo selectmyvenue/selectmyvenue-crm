@@ -72,7 +72,7 @@
    const filter=el('state').value;
    if(filter!=='all'&&!(['unchecked','missing','checked'].includes(filter)?addressState(v)===filter:filter==='payment'?payable(v):filter==='portfolio'?v.portfolio_state==='pending':filter===state))return '';
    if(isRequest&&el('kind').value&&r.kind!==el('kind').value)return '';
-   if(![name,r.phone,r.id,r.brief,r.category,r.city,r.locality,r.occasion,v?.business,v?.category,v?.city,v?.plan,v?.next_plan?.plan,v?.next_plan?.term,v?.term,reference(v||{})].join(' ').toLowerCase().includes(el('search').value.trim().toLowerCase()))return '';
+   if(![name,r.phone,r.id,r.brief,r.category,r.city,r.locality,r.occasion,v?.business,v?.category,v?.city,v?.plan,v?.launch_plan?.plan,v?.next_plan?.plan,v?.next_plan?.term,v?.term,reference(v||{})].join(' ').toLowerCase().includes(el('search').value.trim().toLowerCase()))return '';
    if(!isRequest&&payable(v)){
      const when=v.next_plan?.submitted||v.created_at;
      return '<article class="payment-row"><div><b>'+e(name)+'</b><small>'+date(when,true)+'</small>'+tel(v.phone)+'</div>'+
@@ -80,7 +80,7 @@
        '<button class="go" data-review="'+e(v.id)+'">'+(payments?'Review plan':'Open')+' →</button></article>';
    }
    const details=isRequest?'<div><strong>'+e(r.kind==='match'?['Find a vendor',r.category,r.city,r.occasion].filter(Boolean).join(' · '):r.kind==='quote'?'Quote · '+(v?.business||r.vendor_id):'Plan callback')+'</strong><br>'+e(r.brief)+requestLocation(r)+'<small>'+e(r.share_with==='withdrawn'?'Withdrawn • do not contact':r.share_with==='team'?'SMV only • do not forward':(r.waiting?'No reply in 24h • follow up. ':'')+((r.assigned||[]).map(a=>(listing(a.vendor_id)?.business||'Vendor')+' / '+a.stage).join(', ')||'No match • help customer'))+'</small></div>':
-    '<div>'+e(v.category)+'<small>'+e(v.city)+'</small>'+addressBadge(v)+'</div><div><b>'+e(v.plan)+' · '+amount(v.price)+'</b><small>'+e(v.price?v.term+' · '+v.payment:'No payment required')+'</small></div>';
+    '<div>'+e(v.category)+'<small>'+e(v.city)+'</small>'+addressBadge(v)+'</div><div><b>'+e(v.plan)+' · '+amount(v.price)+'</b><small>'+e(v.launch_plan?'Then '+title(v.launch_plan.plan)+' · '+v.launch_plan.term+' · '+amount(v.launch_plan.price):v.price?v.term+' · '+v.payment:'No payment required')+'</small></div>';
    return '<article><div><b>'+e(name)+'</b><small>'+date(r.created_at,true)+'</small>'+tel(r.phone)+'</div>'+details+
    '<div>'+e(title(state))+(isRequest?(v?'<small>Vendor '+tel(v.phone)+'</small>':''):(v.portfolio_state==='pending'?'<small>Portfolio review pending</small>':v.expires_at?'<small>Until '+date(v.expires_at)+'</small>':''))+'</div>'+
    (isRequest?r.handled?'':'<button data-done="'+r.id+'">Mark handled</button>':'<button data-review="'+v.id+'">Open →</button>')+'</article>';
@@ -188,17 +188,38 @@
      finally{controls.forEach(x=>x.disabled=false);}
    };
  }
- function review({card:v,photos,receipts,portfolio,choices=[],features={}}){
+ function review({card:v,photos,receipts,portfolio,choices=[],features={},duplicate=false}){
+   const goal=v.launch_plan||v;
+   const quick=v.review==='pending'&&v.account_id&&v.verification_address&&!v.checkout_id&&!v.next_plan&&!v.cleared_by&&!v.reported_ref&&!v.confirmed_ref&&
+     (v.price===0&&v.payment==='free'||v.price>0&&v.payment==='pending');
+   const warnings=[];
+   if(duplicate)warnings.push('Possible duplicate in this service. Check the phone and business name against existing listings.');
+   if(v.verification_address){
+     const addr=v.verification_address;
+     if(addr.city.trim().toLowerCase()!==v.city.trim().toLowerCase())warnings.push('Business and service cities differ. Confirm coverage.');
+     if(!/^[1-9][0-9]{5}$/.test(addr.pin)||/^(\d)\1{5}$/.test(addr.pin)||new Set(addr.pin).size===1)warnings.push('Confirm the postal PIN with the owner.');
+     if(!/\p{L}/u.test(v.profile.area||''))warnings.push('Check service area. Ask for a named locality or sector.');
+     if((v.profile.about||'').replace(/[\W_]/gu,'').length<25&&/^[\x00-\x7F]*$/.test(v.profile.about||''))warnings.push('Check the introduction for placeholder text.');
+   }
+   const actionName=v.price?'Verify & unlock payment':v.launch_plan?'Publish Free & open upgrade':'Verify & publish Free';
+   const summary= '<div class="review-aid"><b>Review summary</b><p>'+(v.phone_verified_at?'Mobile verified by code':'Confirm contact on the call')+' · '+(v.launch_plan?'Free first, then '+e(title(goal.plan))+' · '+amount(goal.price)+' / '+e(goal.term):e(title(v.plan))+' · '+amount(v.price))+'</p>'+
+     warnings.map(t=>'<p class="warning">'+e(t)+'</p>').join('')+'</div>';
+   const launchForm=quick?'<form id="launch"><b>'+actionName+'</b>'+
+     '<p>'+(v.price?'The vendor can pay after this check. This will not publish a paid listing.':v.launch_plan?'Vendor opted in. Publish with hidden contact details and request '+e(title(goal.plan))+' at '+amount(goal.price)+' / '+e(goal.term)+'. Paid features stay locked until payment is verified.':'Publish only the reviewed Free listing. Contact details stay hidden.')+'</p>'+
+     '<label><input required type="checkbox" name="confirmAddress"> I confirmed the private address and PIN shown above with the vendor.</label>'+
+     '<label><input required type="checkbox" name="checked"> I checked the business, contact, packages, photos, rights and any warnings.</label>'+
+     '<button class="go">'+actionName+'</button></form>':'';
+
    const addressPending=!v.verification_address?.verified_at;
-   if(v.checkout_id||addressPending)choices=[];
+   if(v.checkout_id||addressPending||v.launch_plan)choices=[];
    const p=v.profile,renew=v.review==='approved'||(v.review==='paused'&&Date.parse(v.expires_at)<=Date.now());
    const collect=!!v.next_plan||v.price&&(v.payment!=='verified'||renew);
-   const approve=!addressPending&&!v.checkout_id&&v.review!=='declined'&&(!renew||v.price||v.next_plan);
+   const approve=!v.launch_plan&&!addressPending&&!v.checkout_id&&v.review!=='declined'&&(!renew||v.price||v.next_plan);
    const reject=v.checkout_id||v.next_plan?'':v.review==='approved'?'pause':v.review==='pending'?'decline':'';
    const detail=el('detail'),order=v.next_plan,collectPrice=order?order.price:v.price;
    const clearance=!addressPending&&!v.checkout_id&&v.account_id&&v.review==='pending'&&v.price&&!v.cleared_by;
    detail.innerHTML='<small>'+e(v.category)+' · '+e(p.area)+', '+e(v.city)+'</small><h2>'+e(v.business)+'</h2>'+
-   '<p>'+e(v.owner_name)+' &nbsp; '+tel(v.phone)+'<small>'+e(v.id)+'</small></p>'+addressReview(v,photos)+'<p>'+e(p.about)+'</p><p>'+e(p.events.join(' · '))+'</p>'+
+   '<p>'+e(v.owner_name)+' &nbsp; '+tel(v.phone)+'<small>'+e(v.id)+'</small></p>'+summary+addressReview(v,photos)+'<p>'+e(p.about)+'</p><p>'+e(p.events.join(' · '))+'</p>'+
    photos.map((s,i)=>'<a target="_blank" rel="noopener" href="'+e(s)+'"><img alt="Photo '+(i+1)+'" src="'+e(s)+'"></a>').join('')+
    [p.instagram,p.video].filter(Boolean).map(s=>'<p><a target="_blank" rel="noopener noreferrer" href="'+e(s)+'">'+e(s)+' ↗</a></p>').join('')+
    p.packages.map(k=>'<p><b>'+e(k.name)+' · '+amount(k.price)+(k.unit?' / '+e(k.unit):'')+'</b><br>'+e(k.info)+(k.unit==='guest'&&k.minGuests?' · Minimum '+e(k.minGuests)+' guests':'')+'</p>').join('')+
@@ -207,12 +228,13 @@
    (status(v)==='approved'?'<p><a href="https://selectmyvenue.com/vendor.html?id='+v.id+'" target="_blank" rel="noopener">Public profile ↗</a></p>':'')+
    receipts.map(r=>'<p>'+(r.method==='razorpay'?'Razorpay · ':'')+'Verified '+amount(r.price)+' · '+e(r.reference)+' · '+date(r.confirmed_at)+'</p>').join('')+
    (v.checkout_id?'<p class="warning">Razorpay checkout pending. Wait for confirmation or expiry and refresh before taking any payment. Do not record a second payment.</p>':'')+
-   (addressPending&&v.review!=='declined'?'<p class="warning">Verify the private business address above to unlock approval and plan activation. This does not change an existing listing.</p>':'')+
+   launchForm+
+   (addressPending&&!quick&&v.review!=='declined'?'<p class="warning">Verify the private business address above to unlock approval and plan activation. This does not change an existing listing.</p>':'')+
    (choices.length?'<form id="planReview"></form>':clearance?'<form id="clear"><b>Step 1 · Check the business before payment</b><label><input required type="checkbox" name="checked"> I verified the business, contact, packages and rights to these photos.</label><button class="go">Unlock payment instructions</button></form>':'')+
    (order?'<section id="order"><small>'+ (v.plan===order.plan?'Renewal':'Upgrade')+' request'+(order.submitted?' · '+date(order.submitted,true):'')+'</small><h3>'+e(title(v.plan))+' → '+e(title(order.plan))+' · '+amount(order.price)+' / '+e(order.term)+'</h3><p>Submitted bank reference · '+e(order.reported||'Not submitted')+'</p>'+
      (planState(v)==='invalid'?'<p class="warning">Placeholder reference. Do not activate from this value. Confirm the actual transaction with your bank or cancel an unpaid test below.</p>':'')+'</section>':'')+
    (!choices.length&&approve?'<form id="approve"><b>'+(order?(v.plan===order.plan?'Review renewal':'Review upgrade'):renew?'Renew plan':'Review for publication')+'</b>'+
-    '<label><input required type="checkbox" name="checked"> I verified the business, contact, packages and image permissions.</label>'+
+    ''+(order&&v.review==='approved'&&v.verification_address?.verified_at?'<label><input required type="checkbox" name="checked"> I matched the requested plan and amount to this approved business.</label>':'<label><input required type="checkbox" name="checked"> I verified the business, contact, packages and image permissions.</label>')+''+
     (collect?'<p>Match the credit with the SMV bank statement. A submitted reference is not proof of payment.'+(!renew&&v.reported_ref?' Vendor supplied <b>'+e(v.reported_ref)+'</b>.':'')+'</p>'+
     '<label>Bank reference from SMV statement<input required name="reference" pattern="(?![0_\\-]+$)[A-Za-z0-9_\\-]{6,64}" title="Use the bank reference from the statement. Placeholder zeros are invalid." minlength="6" maxlength="64" autocomplete="off"></label><label>Amount received (₹)<input name="amount" type="number" required placeholder="'+collectPrice+'" min="'+collectPrice+'" max="'+collectPrice+'"></label>'+
     '<label><input required type="checkbox" name="received"> I confirmed the full payment in the SMV account.</label>':'')+
@@ -236,6 +258,22 @@
    const pref=v.notification_preferences||{};
    const channel=(opt,verified,enabled)=>!opt?'Not opted in':(verified?'Verified':'Unverified')+' · '+(verified&&enabled?'Enabled for live listings':'Delivery off');
    detail.insertAdjacentHTML('beforeend','<section style="margin-top:16px"><h3>Notification preferences</h3><p>Mobile OTP · '+(v.phone_verified_at?'Verified':'Unverified')+'</p><p>Email · '+(pref.emailEnabled?e(pref.email)+' · ':'')+channel(pref.emailEnabled,v.email_verified_at,features.email)+'</p><p>WhatsApp · '+channel(pref.whatsapp,v.phone_verified_at,features.whatsapp)+'</p></section>');
+   const checkNow=detail.querySelector('#launch');
+   if(checkNow)checkNow.onsubmit=async ev=>{
+     ev.preventDefault();
+     const change=detail.querySelector('#verifyAddress');
+     if(change&&['street','addressCity','pin'].some(k=>change.elements[k].defaultValue!==change.elements[k].value)){
+       el('err').textContent='Save or discard your address edits before approval.';el('err').scrollIntoView();return;
+     }
+     if(!confirm(actionName+' for '+v.business+'? '+(v.launch_plan?title(goal.plan)+' '+amount(goal.price)+' / '+goal.term+' will remain unpaid.':'No payment will be recorded.')))return;
+     const buttons=detail.querySelectorAll('button');buttons.forEach(x=>x.disabled=true);
+     try{
+       const response=await api('launch',{id:v.id,revision:v.revision,plan:goal.plan,price:goal.price,term:goal.term,
+         checked:checkNow.elements.checked.checked,confirmAddress:checkNow.elements.confirmAddress.checked});
+       el('modal').close();await refresh();
+       el('msg').textContent=v.business+(response.published?' · Free listing published.':' · Payment instructions unlocked.')+(v.launch_plan?' See Plan requests for the upgrade.':'');
+     }catch(err){el('err').textContent=err.message;el('err').scrollIntoView();buttons.forEach(x=>x.disabled=false)}
+   };
    if(choices.length)planEditor(detail,v,choices);
    const addressForm=detail.querySelector('#verifyAddress');
    if(addressForm)addressForm.onsubmit=async ev=>{
@@ -251,7 +289,7 @@
        const out=el('modal').open?el('err'):el('msg');out.textContent=err.message;out.scrollIntoView();buttons.forEach(x=>x.disabled=false);
      }
    };
-   detail.querySelectorAll('form:not(#planReview):not(#verifyAddress)').forEach(f=>f.onsubmit=async ev=>{
+   detail.querySelectorAll('form:not(#planReview):not(#verifyAddress):not(#launch)').forEach(f=>f.onsubmit=async ev=>{
      ev.preventDefault();
      const portfolioAction=f.id.startsWith('portfolio-');
      const decision=portfolioAction?f.id.replace('portfolio-',''):f.id==='hold'?reject:f.id!=='approve'?f.id:order?'activate':renew?'renew':'approve';
